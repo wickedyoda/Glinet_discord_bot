@@ -108,3 +108,4 @@ def test_env_example_ships_no_working_credentials():
 
     assert values.get("WEB_ADMIN_DEFAULT_PASSWORD", "") == ""
     assert values.get("WEB_ADMIN_SESSION_SECRET", "") == ""
+    assert values.get("MEMBER_ACTIVITY_RECENT_RETENTION_DAYS", "") == "90"

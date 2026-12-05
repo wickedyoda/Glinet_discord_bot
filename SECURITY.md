@@ -55,7 +55,8 @@ This project implements the following controls to align with Discord developer s
 
 - Discord platform compliance:
   - Only the privileged intents the bot actually uses are requested, and each is justified below
-  - No message content is persisted; message bodies are processed in memory and discarded
+  - Message content is not used for analytics and is not sold; the moderation-excerpt and
+    server-event-log exceptions are disclosed below
   - No user data is sold, and no data is used for advertising or profiling beyond the bot's own features
   - Data-deletion requests are honoured through the process documented in `tos_privacy.md` §22
   - The bot token and every other credential live in `.env`, which is git-ignored; `.env.example`
@@ -103,13 +104,29 @@ This project implements the following controls to align with Discord developer s
 Nothing else privileged is requested. `members` can be switched off for deployments that do not need it;
 `message_content` cannot, because the command surface is prefix-based.
 
-### What is not stored
+### What is not stored, and the exceptions
 
-- **Message bodies are not persisted.** Text is read in memory to decide whether a command or rule
-  applies, then discarded. No table, log file or audit record contains message content.
-- **No profiling beyond the bot's features.** Activity counters, moderation cases and settings are
-  operational records, not behavioural advertising data.
-- **No sale or sharing of user data**, as stated in the project principles above.
+- **Activity analytics store counts, not text.** Message bodies are read in memory to decide whether a
+  command or rule applies; no analytics row contains message content.
+- **Moderation warnings do contain an excerpt.** When automod or a moderator records a warning, up to
+  500 characters of the triggering message are stored in `moderation_warnings` with the matched term and
+  case metadata. Clearing a warning sets `cleared_at` — it does **not** delete the row or its excerpt.
+  Deletion happens on request (§22) or through direct database maintenance.
+- **Server event logging can post content to Discord.** Where an operator configures a log channel,
+  deleted-message events are posted there with the message content. That copy is held by the Discord
+  server, not by the bot's database.
+
+### Third-party transfers
+
+No user data is sold. Feature-driven transfers happen only to services the operator configures, and are
+described in `tos_privacy.md` §19:
+
+- **Freshdesk** — ticket subject, description, requester name and email
+- **Discourse** — the public forum post or announcement the bot is asked to create
+- **Reddit, YouTube, Uptime Kuma** — the specific objects those features read or write, when enabled
+
+Each of those services has its own retention and privacy terms; disabling the integration stops the
+transfer.
 
 ### Retention, as implemented
 
@@ -117,17 +134,20 @@ Nothing else privileged is requested. `members` can be switched off for deployme
 |---|---|---|
 | Member-activity hourly counts | 90 days | `MEMBER_ACTIVITY_RECENT_RETENTION_DAYS` |
 | Operational logs | 30 days | `LOG_RETENTION_DAYS` |
-| Moderation cases and settings | Until removed by an administrator | Web GUI |
+| Moderation warnings (with excerpt) | Until deleted on request or by maintenance | Database; the web list is read-only |
+| Guild settings and feature state | Until removed by an administrator | Web GUI |
 
 Activity windows longer than the configured retention are not displayed, so the ranking cannot imply a
 history the bot does not hold.
 
 ### Deletion requests
 
-`tos_privacy.md` §22 sets out the process: a written request to `wick@wickedyoda.com`, identifying the
-Discord user ID. Deletion covers activity records, stored identity fields and any moderation case text
-the user is entitled to have removed; records required for security investigations or legal obligations
-are retained only as long as that requirement lasts and are documented in the response.
+`tos_privacy.md` §22 sets out the process: a written request to **wicked@wickedyoda.com** identifying the
+Discord user ID. Deletion covers activity records, stored identity fields, and moderation rows including
+their excerpts. Because moderation rows have no in-app delete control, removal is carried out at the
+database level and confirmed in writing. Records under a security investigation or a legal obligation are
+retained only for as long as that requirement lasts, and the response says which. Backup archives may
+hold a copy for one retention cycle (14 days) before rotation removes it.
 
 ## Scope Notes
 
