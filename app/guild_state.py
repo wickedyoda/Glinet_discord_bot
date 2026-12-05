@@ -564,10 +564,19 @@ class GuildStateManager:
                     guild_id,
                 )
             return 0
-        bot_log_channel_id = self.get_effective_guild_setting(resolved_guild_id, "bot_log_channel_id", self.bot_log_channel_id)
+        bot_log_channel_id = self.get_effective_guild_setting(resolved_guild_id, "bot_log_channel_id", 0)
         if bot_log_channel_id > 0:
             return bot_log_channel_id
-        return self.get_effective_guild_setting(resolved_guild_id, "mod_log_channel_id", self.mod_log_channel_id)
+        mod_log_channel_id = self.get_effective_guild_setting(resolved_guild_id, "mod_log_channel_id", 0)
+        if mod_log_channel_id > 0:
+            return mod_log_channel_id
+        # The environment default names one channel in one guild. Letting it answer
+        # for every other guild is how a second server's events end up routed at the
+        # first server's log channel; those guilds now resolve to "no channel" until
+        # an administrator gives them one of their own.
+        if resolved_guild_id == self.default_guild_id:
+            return self.bot_log_channel_id or self.mod_log_channel_id
+        return 0
 
     def record_action_safe(
         self,

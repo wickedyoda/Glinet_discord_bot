@@ -435,3 +435,30 @@ def test_log_channel_uses_mod_channel_only_within_the_same_guild(monkeypatch):
 
     assert manager.get_effective_logging_channel_id(111) == 9010
     assert manager.get_effective_logging_channel_id(222) == 0
+
+
+def test_environment_default_applies_only_to_the_primary_guild(monkeypatch):
+    """A guild with no channel of its own must not inherit the primary guild's.
+
+    The default names one channel inside one guild. Answering with it for every
+    guild is how a second server's invite and member events end up routed at the
+    first server's log channel.
+    """
+    manager = build_manager()  # default_guild_id=123, bot_log_channel_id=10
+
+    monkeypatch.setattr(manager, "get_effective_guild_setting", lambda *a, **k: 0)
+
+    assert manager.get_effective_logging_channel_id(123) == 10
+    assert manager.get_effective_logging_channel_id(999) == 0
+
+
+def test_per_guild_setting_beats_the_environment_default(monkeypatch):
+    manager = build_manager()
+
+    monkeypatch.setattr(
+        manager,
+        "get_effective_guild_setting",
+        lambda guild_id, key, fallback=0: 777 if key == "bot_log_channel_id" else 0,
+    )
+
+    assert manager.get_effective_logging_channel_id(999) == 777
