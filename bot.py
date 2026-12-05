@@ -21161,8 +21161,6 @@ AUDIT_MIRROR_DEDICATED_ACTIONS = frozenset(
         "invite_create",
         "channel_create",
         "role_create",
-        "message_delete",
-        "message_bulk_delete",
     }
 )
 

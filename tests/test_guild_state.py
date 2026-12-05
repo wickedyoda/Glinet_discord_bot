@@ -462,3 +462,19 @@ def test_per_guild_setting_beats_the_environment_default(monkeypatch):
     )
 
     assert manager.get_effective_logging_channel_id(999) == 777
+
+
+def test_a_secondary_guild_inheriting_the_default_setting_resolves_to_nothing(monkeypatch):
+    """load_guild_settings() seeds from default_guild_settings(), so a guild with no
+    row of its own *looks* configured with the environment channel. That value lives
+    in the primary guild, so it must not be used for a second guild."""
+    manager = build_manager()  # default_guild_id=123, bot_log_channel_id=10
+
+    monkeypatch.setattr(
+        manager,
+        "get_effective_guild_setting",
+        lambda guild_id, key, fallback=0: 10 if key == "bot_log_channel_id" else 10,
+    )
+
+    assert manager.get_effective_logging_channel_id(123) == 10
+    assert manager.get_effective_logging_channel_id(456) == 0

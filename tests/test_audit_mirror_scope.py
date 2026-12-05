@@ -21,12 +21,14 @@ class FakeAction:
 
 
 def test_actions_with_dedicated_handlers_are_skipped():
-    for name in ("invite_create", "channel_create", "role_create", "message_delete"):
+    for name in ("invite_create", "channel_create", "role_create"):
         assert audit_action_has_dedicated_handler(FakeAction(name)), name
 
 
 def test_uncovered_actions_still_mirror():
-    for name in ("member_ban", "webhook_update", "guild_update"):
+    # message_delete stays mirrored: the gateway handler depends on the message
+    # cache, so an uncached delete would otherwise leave no log at all.
+    for name in ("member_ban", "webhook_update", "guild_update", "message_delete"):
         assert not audit_action_has_dedicated_handler(FakeAction(name)), name
 
 
@@ -35,8 +37,6 @@ def test_the_skip_list_matches_the_dedicated_handlers():
         "invite_create",
         "channel_create",
         "role_create",
-        "message_delete",
-        "message_bulk_delete",
     }
 
 
