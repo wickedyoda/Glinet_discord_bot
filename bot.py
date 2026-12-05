@@ -3345,7 +3345,7 @@ member_activity_manager = None
 # Bounds match the Activity Options form, so a saved value and a hand-edited one behave
 # the same way. Both are read here rather than hardcoded, or the form would be a lie.
 MEMBER_ACTIVITY_RECENT_RETENTION_DAYS = _env_int_setting(
-    "MEMBER_ACTIVITY_RECENT_RETENTION_DAYS", 200, minimum=7
+    "MEMBER_ACTIVITY_RECENT_RETENTION_DAYS", 90, minimum=7
 )
 MEMBER_ACTIVITY_WEB_TOP_LIMIT = _env_int_setting(
     "MEMBER_ACTIVITY_WEB_TOP_LIMIT", 20, minimum=1, maximum=100

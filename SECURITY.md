@@ -53,6 +53,13 @@ Project principles:
 
 This project implements the following controls to align with Discord developer security and privacy expectations:
 
+- Discord platform compliance:
+  - Only the privileged intents the bot actually uses are requested, and each is justified below
+  - No message content is persisted; message bodies are processed in memory and discarded
+  - No user data is sold, and no data is used for advertising or profiling beyond the bot's own features
+  - Data-deletion requests are honoured through the process documented in `tos_privacy.md` §22
+  - The bot token and every other credential live in `.env`, which is git-ignored; `.env.example`
+    ships no working credential, no default password and no signing secret
 - Web-only admin identity lifecycle:
   - No Discord `/login` or `!login` flow for web user creation
   - No public self-signup route
@@ -83,6 +90,44 @@ This project implements the following controls to align with Discord developer s
   - Security-focused documentation maintained in:
     - `SECURITY.md`
     - `wiki/Security-Hardening.md`
+
+## Discord Data Handling
+
+### Privileged intents requested, and why
+
+| Intent | Why it is needed | What would break without it |
+|---|---|---|
+| `message_content` | The bot's prefix commands (`!help`, `!rules`, moderation helpers) and the automod rules read message text | Every prefix command, and automod, stop working |
+| `members` (configurable via `ENABLE_MEMBERS_INTENT`) | Role names, member lookups, and activity attribution by member | Role-based commands, activity rankings and welcome messages lose member context |
+
+Nothing else privileged is requested. `members` can be switched off for deployments that do not need it;
+`message_content` cannot, because the command surface is prefix-based.
+
+### What is not stored
+
+- **Message bodies are not persisted.** Text is read in memory to decide whether a command or rule
+  applies, then discarded. No table, log file or audit record contains message content.
+- **No profiling beyond the bot's features.** Activity counters, moderation cases and settings are
+  operational records, not behavioural advertising data.
+- **No sale or sharing of user data**, as stated in the project principles above.
+
+### Retention, as implemented
+
+| Record | Default | Control |
+|---|---|---|
+| Member-activity hourly counts | 90 days | `MEMBER_ACTIVITY_RECENT_RETENTION_DAYS` |
+| Operational logs | 30 days | `LOG_RETENTION_DAYS` |
+| Moderation cases and settings | Until removed by an administrator | Web GUI |
+
+Activity windows longer than the configured retention are not displayed, so the ranking cannot imply a
+history the bot does not hold.
+
+### Deletion requests
+
+`tos_privacy.md` §22 sets out the process: a written request to `wick@wickedyoda.com`, identifying the
+Discord user ID. Deletion covers activity records, stored identity fields and any moderation case text
+the user is entitled to have removed; records required for security investigations or legal obligations
+are retained only as long as that requirement lasts and are documented in the response.
 
 ## Scope Notes
 

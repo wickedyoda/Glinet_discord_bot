@@ -68,10 +68,11 @@ ACTIVITY_OPTIONS: tuple[ActivityOption, ...] = (
         label="Hourly retention (days)",
         group="Discord activity",
         kind=KIND_INT,
-        default="200",
+        default="90",
         help_text=(
             "How long per-hour message counts are kept. Pruning runs on write, so a "
-            "shorter window frees pages at the next message."
+            "shorter window frees pages at the next message. This is the published "
+            "retention figure, so raising it means disclosing the new period too."
         ),
         minimum=7,
         maximum=3650,

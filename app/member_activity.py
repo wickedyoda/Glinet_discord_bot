@@ -46,9 +46,15 @@ class MemberActivityManager:
         self.logger = logger
         self.bot = bot
         self.enable_members_intent = bool(enable_members_intent)
-        self.member_activity_window_specs = list(member_activity_window_specs)
         self.member_activity_web_top_limit = int(member_activity_web_top_limit)
         self.member_activity_recent_retention_days = int(member_activity_recent_retention_days)
+        # Windows longer than the retention period would be reported against data
+        # that has been pruned, and would advertise a processing period the privacy
+        # notice does not disclose. Keep only the windows the data can support.
+        retention_window = timedelta(days=self.member_activity_recent_retention_days)
+        self.member_activity_window_specs = [
+            spec for spec in member_activity_window_specs if spec[2] <= retention_window
+        ]
         # Roles never shown in the activity ranking. Empty means every role is
         # monitored, including staff roles.
         self.excluded_role_ids = tuple(int(role_id) for role_id in excluded_role_ids)
