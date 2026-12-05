@@ -279,7 +279,9 @@ def test_env_int_setting_keeps_the_default_when_the_value_is_unusable(monkeypatc
 def test_ranking_limit_and_retention_are_read_from_the_environment():
     source = (Path(__file__).resolve().parent.parent / "bot.py").read_text()
     assert 'MEMBER_ACTIVITY_WEB_TOP_LIMIT", 20, minimum=1, maximum=100' in source
-    assert 'MEMBER_ACTIVITY_RECENT_RETENTION_DAYS", 200, minimum=7' in source
+    # 90 days is the figure the privacy notice discloses; see
+    # tests/test_activity_retention_windows.py for the alignment guard.
+    assert 'MEMBER_ACTIVITY_RECENT_RETENTION_DAYS", 90, minimum=7' in source
 
 
 def test_the_full_reconcile_interval_is_configured(monkeypatch):

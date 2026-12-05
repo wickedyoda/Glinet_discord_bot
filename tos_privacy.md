@@ -253,7 +253,7 @@ These features may process activity information to produce summaries for periods
 - the previous 30 days; and
 - the previous 90 days.
 
-The current Project design uses a rolling activity history of up to approximately **90 days** for member-activity analytics rather than an indefinite lifetime activity profile.
+The current Project design uses a rolling activity history of up to approximately **90 days** for member-activity analytics rather than an indefinite lifetime activity profile. The hourly retention period is configurable; a deployment that shortens it stops showing the longer windows rather than reporting them against pruned data.
 
 Member-activity identity fields are designed to be encrypted at rest in the WickedYoda-operated deployment.
 
@@ -342,7 +342,7 @@ The Project may create operational and security logs, including:
 - third-party integration errors; and
 - security or abuse-prevention records.
 
-The Repository currently documents a default operational log-retention setting of approximately **90 days**, although actual retention may be shorter or longer where:
+The Repository documents a default operational log-retention setting of **30 days**, although actual retention may be shorter or longer where:
 
 - deployment configuration differs;
 - a particular log has a different operational purpose;
@@ -549,7 +549,7 @@ Retention depends on the type of Project Data.
 Current Project design and documentation include:
 
 - member-activity analytics using an approximately **90-day rolling history**;
-- operational log-retention controls with a documented default of approximately **90 days**; and
+- operational log-retention controls with a documented default of **30 days**; and
 - database records retained as necessary to preserve configuration, permissions, guild settings, tickets, feature state, security state, or other continuing functionality.
 
 Not every record has the same retention period.

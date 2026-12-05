@@ -2,6 +2,24 @@
 
 All notable changes to this project are documented in this file.
 
+## [2026-12-05] - Security and Privacy Compliance Review
+
+### Changed
+- Member-activity hourly retention default lowered from 200 to 90 days, matching
+  the period the privacy notice discloses; activity windows longer than the
+  configured retention are no longer offered, so a ranking cannot imply history
+  the bot has pruned
+- Log-retention figures in `tos_privacy.md` corrected to the shipped default of
+  30 days (they said 90)
+- `.env.example` no longer ships a working bootstrap password or signing secret;
+  leaving them blank makes the bot log why the bootstrap admin was skipped
+
+### Added
+- `SECURITY.md`: Discord data-handling section — privileged-intent justification,
+  what is not stored, implemented retention periods, and the deletion-request path
+- Regression tests for retention/window alignment and for `.env.example`
+  shipping no credentials
+
 ## [2026-11-14] - Binder UI, Area Roles, Forum Statistics
 
 ### Added
