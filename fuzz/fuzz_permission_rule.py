@@ -5,27 +5,47 @@ import sys
 
 import atheris
 
-try:
-    from fuzz.targets import exercise_permission_rule
-except ImportError:  # ClusterFuzzLite copies the module flat next to the target
-    from targets import exercise_permission_rule
+with atheris.instrument_imports():
+    try:
+        from fuzz.targets import exercise_permission_rule
+    except ImportError:  # running from a flat copy, as the CI job does
+        from targets import exercise_permission_rule
 
 
 def test_one_input(data: bytes) -> None:
-    # Split on NUL rather than using FuzzedDataProvider: its method names have
-    # moved between Atheris releases, and this target only needs cheap shape
-    # variation, not structured input.
-    parts = data.decode("utf-8", "replace").split("\x00")
-    padded = parts + [""] * (5 - len(parts))
-    exercise_permission_rule(
-        {
-            "mode": padded[0][:24],
-            "role_ids": padded[1][:64],
-            "roles": padded[2][:64],
-            "allowed_roles": padded[3][:64],
-            "public": bool(data and data[0] & 1),
-        }
-    )
+    # The first byte picks the shape, so the target reaches the non-dict branches
+    # as well: the normaliser is called with raw JSON values, not only with the
+    # well-formed dictionaries the GUI produces.
+    if not data:
+        exercise_permission_rule(None)
+        return
+
+    selector = data[0] % 5
+    text = data[1:].decode("utf-8", "replace")
+    parts = text.split("\x00")
+
+    if selector == 0:
+        exercise_permission_rule(None)
+    elif selector == 1:
+        exercise_permission_rule(text)
+    elif selector == 2:
+        exercise_permission_rule(int.from_bytes(data[1:5] or b"\x00", "big"))
+    elif selector == 3:
+        exercise_permission_rule(
+            {
+                "mode": parts[0][:24],
+                "role_ids": (parts + [""])[1][:64],
+                "public": bool(data[0] & 1),
+            }
+        )
+    else:
+        exercise_permission_rule(
+            {
+                "mode": int.from_bytes(data[1:3] or b"\x00", "big"),
+                "roles": [text[:32], data[1:4].hex()],
+                "allowed_roles": None,
+            }
+        )
 
 
 def main() -> None:

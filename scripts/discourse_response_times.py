@@ -4,7 +4,7 @@ Walks /posts.json backwards with ?before=<oldest post id>. For each topic it pai
 the opening post (post_number == 1) with the first staff reply (post_number > 1 by a
 GL.iNet_Staff member) and measures the delta.
 
-Read-only. Writes /tmp/discourse_90d_detail.json.
+Read-only. Writes a JSON report into a private temp directory.
 """
 from __future__ import annotations
 
@@ -18,8 +18,9 @@ import urllib.request
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 
-REPORT_DIR = pathlib.Path(tempfile.gettempdir()) / "glinet-discourse-reports"
-REPORT_DIR.mkdir(mode=0o700, exist_ok=True)
+# mkdtemp creates the directory 0700 and owned by this user, so nobody else can
+# pre-create it or plant a symlink where the report is about to be written.
+REPORT_DIR = pathlib.Path(tempfile.mkdtemp(prefix="glinet-discourse-reports-"))
 REPORT_PATH = REPORT_DIR / "discourse-response_times.json"
 
 BASE = "https://forum.gl-inet.com"

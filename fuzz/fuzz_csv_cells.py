@@ -4,10 +4,14 @@ import sys
 
 import atheris
 
-try:
-    from fuzz.targets import exercise_csv_cells
-except ImportError:  # ClusterFuzzLite copies the module flat next to the target
-    from targets import exercise_csv_cells
+# Importing under the instrumentation context is what gives libFuzzer coverage
+# feedback from the parser's branches; importing it outside means the fuzzer is
+# flying blind and every input looks equally interesting.
+with atheris.instrument_imports():
+    try:
+        from fuzz.targets import exercise_csv_cells
+    except ImportError:  # running from a flat copy, as the CI job does
+        from targets import exercise_csv_cells
 
 
 def test_one_input(data: bytes) -> None:

@@ -21,8 +21,9 @@ import urllib.request
 from collections import Counter, defaultdict
 from datetime import UTC, datetime, timedelta
 
-REPORT_DIR = pathlib.Path(tempfile.gettempdir()) / "glinet-discourse-reports"
-REPORT_DIR.mkdir(mode=0o700, exist_ok=True)
+# mkdtemp creates the directory 0700 and owned by this user, so nobody else can
+# pre-create it or plant a symlink where the report is about to be written.
+REPORT_DIR = pathlib.Path(tempfile.mkdtemp(prefix="glinet-discourse-reports-"))
 REPORT_PATH = REPORT_DIR / "discourse-5cat_stats.json"
 
 BASE = "https://forum.gl-inet.com"

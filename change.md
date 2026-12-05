@@ -14,6 +14,12 @@ All notable changes to this project are documented in this file.
 - Bandit B110: the two intentional swallow-and-continue handlers carry a `nosec`
   with the reason, so the rule stays active elsewhere
 
+### Fixed by the new fuzzer
+- `parse_csv_cells` crashed on a bare CR inside an unquoted field: the StringIO
+  was built without `newline=""` and `csv.Error` was unhandled, so a malformed
+  member-role export reached the upload handler as a 500. Found by the Atheris
+  run on its first execution (28.9 M inputs), fixed, and kept as a test case.
+
 ### Added
 - `fuzz/` targets for the CSV/XLSX cell parser and the command-permission rule
   normaliser, with `.clusterfuzzlite/` build files and a PR fuzzing workflow

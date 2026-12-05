@@ -4,7 +4,7 @@ Walks /posts.json backwards with ?before=<oldest post id> (50 per page, no overl
 counts posts per GL.iNet_Staff member, and derives "threads handled" as the first
 staff post after the topic's opening post.
 
-Read-only. Writes results to /tmp/discourse_90d.json.
+Read-only. Writes results into a private temp directory.
 """
 from __future__ import annotations
 
@@ -17,8 +17,9 @@ import urllib.request
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 
-REPORT_DIR = pathlib.Path(tempfile.gettempdir()) / "glinet-discourse-reports"
-REPORT_DIR.mkdir(mode=0o700, exist_ok=True)
+# mkdtemp creates the directory 0700 and owned by this user, so nobody else can
+# pre-create it or plant a symlink where the report is about to be written.
+REPORT_DIR = pathlib.Path(tempfile.mkdtemp(prefix="glinet-discourse-reports-"))
 REPORT_PATH = REPORT_DIR / "discourse-staff_backfill.json"
 
 BASE = "https://forum.gl-inet.com"

@@ -45,7 +45,7 @@ jobs:
 
       - name: Keep any crash artefacts
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # 4.6.2
         with:
           name: fuzz-crashes
           path: |
