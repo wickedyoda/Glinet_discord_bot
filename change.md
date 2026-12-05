@@ -19,6 +19,9 @@ All notable changes to this project are documented in this file.
   was built without `newline=""` and `csv.Error` was unhandled, so a malformed
   member-role export reached the upload handler as a 500. Found by the Atheris
   run on its first execution (28.9 M inputs), fixed, and kept as a test case.
+- `normalize_permission_mode` raised AttributeError when a stored rule carried a
+  non-string mode (an int from a hand-edited settings blob). Found by the second
+  Atheris target, fixed, and covered by the replay corpus.
 
 ### Added
 - `fuzz/` targets for the CSV/XLSX cell parser and the command-permission rule

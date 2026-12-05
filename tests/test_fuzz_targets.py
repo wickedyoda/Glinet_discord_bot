@@ -35,5 +35,9 @@ def test_csv_cells_never_raises():
 def test_permission_rule_never_raises():
     for value in (None, "", "public", [], {}, {"mode": "custom"}):
         exercise_permission_rule(value)
+    # Found by the Atheris run on 2026-12-05: a non-string mode reached
+    # normalize_permission_mode and raised AttributeError on .strip().
+    for value in ({"mode": 1}, {"mode": True}, {"mode": ["public"]}, {"mode": 3.5}):
+        exercise_permission_rule(value)
     for value in ({}, {"role_ids": "1,2,3"}, {"roles": [1, "x"]}, {"public": True}):
         exercise_permission_rule(value)

@@ -329,7 +329,16 @@ def is_random_choice_eligible(member: discord.Member) -> bool:
 
 
 def normalize_permission_mode(value: str | None) -> str:
-    raw = (value or "").strip().lower()
+    # A hand-edited settings file or an older JSON blob can carry a non-string
+    # mode (an int, a bool, a list). Coercing here keeps one malformed entry from
+    # taking the whole command-permission load down; anything unrecognised falls
+    # through to the default below.
+    if isinstance(value, str):
+        raw = value.strip().lower()
+    elif value is None:
+        raw = ""
+    else:
+        raw = str(value).strip().lower()
     if raw in {
         COMMAND_PERMISSION_MODE_DEFAULT,
         COMMAND_PERMISSION_MODE_PUBLIC,
