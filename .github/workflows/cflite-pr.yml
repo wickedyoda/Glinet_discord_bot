@@ -28,7 +28,9 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install --require-hashes -r requirements-dev.lock.txt
+          # The fuzz targets import app.command_permissions, which imports
+          # discord at module load, so the runtime lock is the one needed here.
+          pip install --require-hashes -r requirements.lock.txt
           pip install atheris
 
       - name: Fuzz the CSV/XLSX cell parser
