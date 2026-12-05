@@ -15,10 +15,10 @@ def test_one_input(data: bytes) -> None:
     provider = atheris.FuzzedDataProvider(data)
     exercise_permission_rule(
         {
-            "mode": provider.ConsumeRandomString(24),
-            "role_ids": provider.ConsumeRandomString(64),
-            "roles": provider.ConsumeRandomString(64),
-            "allowed_roles": provider.ConsumeRandomString(64),
+            "mode": provider.ConsumeRandomLengthString(24),
+            "role_ids": provider.ConsumeRandomLengthString(64),
+            "roles": provider.ConsumeRandomLengthString(64),
+            "allowed_roles": provider.ConsumeRandomLengthString(64),
             "public": provider.ConsumeBool(),
         }
     )
