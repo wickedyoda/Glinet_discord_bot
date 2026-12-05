@@ -5,7 +5,10 @@ import sys
 
 import atheris
 
-from fuzz.targets import exercise_permission_rule
+try:
+    from fuzz.targets import exercise_permission_rule
+except ImportError:  # ClusterFuzzLite copies the module flat next to the target
+    from targets import exercise_permission_rule
 
 
 def test_one_input(data: bytes) -> None:

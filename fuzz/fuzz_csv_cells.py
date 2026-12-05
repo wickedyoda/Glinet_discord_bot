@@ -4,7 +4,10 @@ import sys
 
 import atheris
 
-from fuzz.targets import exercise_csv_cells
+try:
+    from fuzz.targets import exercise_csv_cells
+except ImportError:  # ClusterFuzzLite copies the module flat next to the target
+    from targets import exercise_csv_cells
 
 
 def test_one_input(data: bytes) -> None:
