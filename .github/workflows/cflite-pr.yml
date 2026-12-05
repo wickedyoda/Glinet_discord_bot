@@ -1,4 +1,4 @@
-name: ClusterFuzzLite PR fuzzing
+name: Fuzz
 
 on:
   pull_request:
@@ -6,33 +6,47 @@ on:
     paths:
       - "app/**"
       - "fuzz/**"
-      - ".clusterfuzzlite/**"
       - ".github/workflows/cflite-pr.yml"
+  schedule:
+    - cron: "30 4 * * 1"
 
 permissions:
   contents: read
-  security-events: write
 
 jobs:
   fuzz:
-    name: Fuzz changed code (600s)
+    name: Fuzz parsers (Atheris)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # 7.0.1
 
-      - name: Build fuzzers
-        id: build
-        uses: google/clusterfuzzlite/actions/build_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1  # v1
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # 7.1.0
         with:
-          language: python
-          sanitizer: address
+          python-version: "3.11"
 
-      - name: Run fuzzers
-        id: run
-        uses: google/clusterfuzzlite/actions/run_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1  # v1
+      - name: Install dependencies
+        run: |
+          pip install --require-hashes -r requirements-dev.lock.txt
+          pip install atheris
+
+      - name: Fuzz the CSV/XLSX cell parser
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python fuzz/fuzz_csv_cells.py -max_total_time=120 -print_final_stats=1
+
+      - name: Fuzz the permission-rule normaliser
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python fuzz/fuzz_permission_rule.py -max_total_time=120 -print_final_stats=1
+
+      - name: Keep any crash artefacts
+        if: failure()
+        uses: actions/upload-artifact@v4
         with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          fuzz-seconds: 600
-          mode: code-change
-          sanitizer: address
+          name: fuzz-crashes
+          path: |
+            crash-*
+            *.log
+          if-no-files-found: ignore
