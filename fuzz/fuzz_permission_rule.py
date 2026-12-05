@@ -12,14 +12,18 @@ except ImportError:  # ClusterFuzzLite copies the module flat next to the target
 
 
 def test_one_input(data: bytes) -> None:
-    provider = atheris.FuzzedDataProvider(data)
+    # Split on NUL rather than using FuzzedDataProvider: its method names have
+    # moved between Atheris releases, and this target only needs cheap shape
+    # variation, not structured input.
+    parts = data.decode("utf-8", "replace").split("\x00")
+    padded = parts + [""] * (5 - len(parts))
     exercise_permission_rule(
         {
-            "mode": provider.ConsumeRandomLengthString(24),
-            "role_ids": provider.ConsumeRandomLengthString(64),
-            "roles": provider.ConsumeRandomLengthString(64),
-            "allowed_roles": provider.ConsumeRandomLengthString(64),
-            "public": provider.ConsumeBool(),
+            "mode": padded[0][:24],
+            "role_ids": padded[1][:64],
+            "roles": padded[2][:64],
+            "allowed_roles": padded[3][:64],
+            "public": bool(data and data[0] & 1),
         }
     )
 
