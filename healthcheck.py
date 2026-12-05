@@ -26,7 +26,7 @@ try:
     r = urllib.request.urlopen(f"http://{WEB_HOST}:{WEB_PORT}/readyz", timeout=8)  # nosec B310 - host is the configured web bind address
     sys.exit(0 if r.status == 200 else 1)
 except Exception:
-    pass  # Web admin may be down; fall back to bot-process liveness check below
+    pass  # nosec B110 - web admin may be down; fall back to the process check below
 
 # Fallback: check that the bot process itself is still alive.
 # The bot runs as PID 1 inside the container (CMD ["python", "-u", "bot.py"]),

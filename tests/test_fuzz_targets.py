@@ -1,0 +1,36 @@
+"""The fuzz targets must survive the inputs that already broke them once.
+
+Atheris is not installed in the unit-test environment, so the shared exercise
+bodies are replayed directly. Anything that crashes here is a bug the fuzzer
+would find on its next run.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from fuzz.targets import exercise_csv_cells, exercise_permission_rule  # noqa: E402
+
+SAMPLES = [
+    b"",
+    b"user_id,role\n1,2\n",
+    b"\xff\xfe\x00\x00binary",
+    b"=cmd|' /C calc'!A0\n" * 3,
+    b'"unterminated',
+    b"a" * 10_000,
+]
+
+
+def test_csv_cells_never_raises():
+    for sample in SAMPLES:
+        exercise_csv_cells(sample)
+
+
+def test_permission_rule_never_raises():
+    for value in (None, "", "public", [], {}, {"mode": "custom"}):
+        exercise_permission_rule(value)
+    for value in ({}, {"role_ids": "1,2,3"}, {"roles": [1, "x"]}, {"public": True}):
+        exercise_permission_rule(value)

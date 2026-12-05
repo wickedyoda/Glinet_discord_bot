@@ -12,12 +12,18 @@ from __future__ import annotations
 
 import json
 import os
+import pathlib
 import statistics
+import tempfile
 import time
 import urllib.error
 import urllib.request
 from collections import Counter, defaultdict
 from datetime import UTC, datetime, timedelta
+
+REPORT_DIR = pathlib.Path(tempfile.gettempdir()) / "glinet-discourse-reports"
+REPORT_DIR.mkdir(mode=0o700, exist_ok=True)
+REPORT_PATH = REPORT_DIR / "discourse-5cat_stats.json"
 
 BASE = "https://forum.gl-inet.com"
 DAYS = 90
@@ -42,10 +48,13 @@ def get(path):
     for _attempt, wait in enumerate((0,) + RETRY_BACKOFF):
         if wait:
             time.sleep(wait)
+        request_url = BASE + path
+        if not request_url.startswith("https://"):
+            raise ValueError(f"refusing non-HTTPS forum URL: {request_url}")
         try:
             return json.load(
-                urllib.request.urlopen(
-                    urllib.request.Request(BASE + path, headers=H), timeout=40
+                urllib.request.urlopen(  # nosec B310
+                    urllib.request.Request(request_url, headers=H), timeout=40
                 )
             )
         except urllib.error.HTTPError as exc:
@@ -187,7 +196,7 @@ def main():
             ds = sorted(ds)
             print(f"  {u:<20} {len(ds):>7} {fmt(statistics.median(ds)):>8} {fmt(ds[int(len(ds)*0.9)]):>8}")
 
-    with open("/tmp/discourse_5cat_90d.json", "w") as fh:
+    with open(REPORT_PATH, "w") as fh:
         json.dump({
             "generated_at": now.isoformat(), "days": DAYS, "categories": list(CATEGORIES),
             "staff_posts": len(staff_posts), "topics_answered": len(secs),
@@ -196,7 +205,7 @@ def main():
             "response_seconds": {u: sorted(ds) for u, ds in
                                  ((u, [d for uu, d in rows if uu == u]) for u in set(u for u, _ in rows))},
         }, fh, indent=2)
-    print("\nwritten: /tmp/discourse_5cat_90d.json")
+    print(f"\nwritten: {REPORT_PATH}")
 
 
 if __name__ == "__main__":

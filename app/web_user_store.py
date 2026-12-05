@@ -208,7 +208,7 @@ def open_users_db(users_db_file: Path) -> sqlite3.Connection:
 
         ensure_groups_schema(conn)
     except Exception:  # pragma: no cover - a broken groups table must not lock the GUI
-        pass
+        pass  # nosec B110 - the caller continues with the seeded defaults
     try:
         os.chmod(users_db_file, 0o600)
     except (PermissionError, OSError):

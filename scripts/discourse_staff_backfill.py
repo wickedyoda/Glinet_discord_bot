@@ -10,10 +10,16 @@ from __future__ import annotations
 
 import json
 import os
+import pathlib
+import tempfile
 import time
 import urllib.request
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
+
+REPORT_DIR = pathlib.Path(tempfile.gettempdir()) / "glinet-discourse-reports"
+REPORT_DIR.mkdir(mode=0o700, exist_ok=True)
+REPORT_PATH = REPORT_DIR / "discourse-staff_backfill.json"
 
 BASE = "https://forum.gl-inet.com"
 DAYS = 90
@@ -29,9 +35,12 @@ if _key:
 
 
 def get(path: str):
+    request_url = BASE + path
+    if not request_url.startswith("https://"):
+        raise ValueError(f"refusing non-HTTPS forum URL: {request_url}")
     return json.load(
-        urllib.request.urlopen(
-            urllib.request.Request(BASE + path, headers=HEADERS), timeout=40
+        urllib.request.urlopen(  # nosec B310
+            urllib.request.Request(request_url, headers=HEADERS), timeout=40
         )
     )
 
@@ -105,7 +114,7 @@ def main() -> int:
     for u, n in sorted(per_user.items(), key=lambda kv: -kv[1])[:20]:
         print(f"{u:<24} {n:>6} {len(topics_per_user[u]):>7} {handled.get(u, 0):>8}")
 
-    with open("/tmp/discourse_90d.json", "w") as fh:
+    with open(REPORT_PATH, "w") as fh:
         json.dump(
             {
                 "generated_at": datetime.now(UTC).isoformat(),
@@ -119,7 +128,7 @@ def main() -> int:
             fh,
             indent=2,
         )
-    print("\nwritten: /tmp/discourse_90d.json")
+    print(f"\nwritten: {REPORT_PATH}")
     return 0
 
 

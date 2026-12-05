@@ -1,0 +1,9 @@
+language: python
+fuzzing_engines:
+  - libfuzzer
+sanitizers:
+  - address
+  - undefined
+architectures:
+  - x86_64
+main_repo: https://github.com/wickedyoda/Glinet_discord_bot
