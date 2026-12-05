@@ -26,12 +26,19 @@ def parse_csv_cells(data: bytes) -> list[str]:
         return []
 
     values: list[str] = []
-    reader = csv.reader(io.StringIO(decoded))
-    for row in reader:
-        for cell in row:
-            candidate = cell.strip()
-            if candidate:
-                values.append(candidate)
+    # newline="" is what csv.reader documents and expects: without it a field
+    # holding a bare CR or an unterminated quote raises _csv.Error, which used to
+    # reach the upload handler as a 500. The xlsx path already degrades to an
+    # empty list, so this one does too.
+    try:
+        reader = csv.reader(io.StringIO(decoded, newline=""))
+        for row in reader:
+            for cell in row:
+                candidate = cell.strip()
+                if candidate:
+                    values.append(candidate)
+    except csv.Error:
+        return []
     return values
 
 

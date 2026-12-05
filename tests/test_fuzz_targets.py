@@ -21,6 +21,9 @@ SAMPLES = [
     b"=cmd|' /C calc'!A0\n" * 3,
     b'"unterminated',
     b"a" * 10_000,
+    # Found by the Atheris run on 2026-12-05: a bare CR inside an unquoted
+    # field raised _csv.Error because the StringIO was built without newline="".
+    b",\t\x00ab;b\r=a;\"ab\t\tb\"b;\t",
 ]
 
 
