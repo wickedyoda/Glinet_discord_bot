@@ -21153,17 +21153,58 @@ async def apply_join_guard(member: discord.Member) -> bool:
     return True
 
 
+# Actions that already have a dedicated gateway handler posting a richer message.
+# Mirroring them here as well is what produced two log lines per invite, per channel
+# and per role: one "Server Event" and one "Audit" describing the same action.
+AUDIT_MIRROR_DEDICATED_ACTIONS = frozenset(
+    {
+        "invite_create",
+        "channel_create",
+        "role_create",
+    }
+)
+
+
+def audit_action_has_dedicated_handler(action) -> bool:
+    """True when a dedicated handler already reports this audit action."""
+    name = getattr(action, "name", None) or str(action or "")
+    return str(name).strip().lower() in AUDIT_MIRROR_DEDICATED_ACTIONS
+
+
 @bot.event
 async def on_audit_log_entry_create(entry: discord.AuditLogEntry):
-    """Mirror audit-log entries into the server's log channel."""
+    """Mirror audit-log entries into the server's log channel.
+
+    Scoped to the guild the entry belongs to: a channel is only used when it is a
+    member of that same guild, so a misconfigured id can never leak one server's
+    activity into another server's log channel. Actions with a dedicated handler
+    are skipped, because that handler has already posted them.
+    """
     guild = entry.guild
     if guild is None or not is_managed_guild_id(guild.id):
+        return
+    if audit_action_has_dedicated_handler(entry.action):
+        logger.debug(
+            "Audit mirror skipped %s in guild %s: a dedicated handler reports it",
+            entry.action,
+            guild.id,
+        )
         return
     channel_id = get_effective_logging_channel_id(guild.id)
     if channel_id <= 0:
         return
     channel = guild.get_channel(channel_id)
     if channel is None:
+        return
+    channel_guild_id = int(getattr(getattr(channel, "guild", None), "id", 0) or 0)
+    if channel_guild_id != int(guild.id):
+        logger.warning(
+            "Refusing to mirror audit entry %s: channel %s belongs to guild %s, not %s",
+            entry.action,
+            channel_id,
+            channel_guild_id,
+            guild.id,
+        )
         return
     actor = f"{entry.user} (`{entry.user.id}`)" if entry.user else "unknown"
     target = ""

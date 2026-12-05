@@ -2,6 +2,20 @@
 
 All notable changes to this project are documented in this file.
 
+## [2026-12-05] - Per-Guild Log Scoping
+
+### Fixed
+- The audit mirror no longer reposts actions that a dedicated gateway handler
+  already reports (`invite_create`, `channel_create`, `role_create`,
+  `message_delete`, `message_bulk_delete`). One invite used to produce both a
+  "Server Event" line and an "Audit" line describing the same action.
+- The audit mirror refuses to send into a channel that belongs to a different
+  guild, even if the resolved id points there.
+- `get_effective_logging_channel_id` applies the environment default only to the
+  primary guild. Any other guild with no channel of its own now resolves to "no
+  channel" instead of inheriting the primary guild's log channel, which is how
+  one server's events could be routed at another server's logs.
+
 ## [2026-12-05] - Automated Security Review Pass
 
 ### Fixed
