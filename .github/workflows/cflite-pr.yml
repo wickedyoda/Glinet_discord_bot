@@ -1,0 +1,54 @@
+name: Fuzz
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "fuzz/**"
+      - ".github/workflows/cflite-pr.yml"
+  schedule:
+    - cron: "30 4 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    name: Fuzz parsers (Atheris)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # 7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # 7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          # The fuzz targets import app.command_permissions, which imports
+          # discord at module load, so the runtime lock is the one needed here.
+          pip install --require-hashes -r requirements.lock.txt
+          pip install atheris
+
+      - name: Fuzz the CSV/XLSX cell parser
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python fuzz/fuzz_csv_cells.py -max_total_time=120 -print_final_stats=1
+
+      - name: Fuzz the permission-rule normaliser
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python fuzz/fuzz_permission_rule.py -max_total_time=120 -print_final_stats=1
+
+      - name: Keep any crash artefacts
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # 4.6.2
+        with:
+          name: fuzz-crashes
+          path: |
+            crash-*
+            *.log
+          if-no-files-found: ignore

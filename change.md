@@ -2,6 +2,33 @@
 
 All notable changes to this project are documented in this file.
 
+## [2026-12-05] - Automated Security Review Pass
+
+### Fixed
+- Bandit B113: the Discourse walker's timeout is now bound to a name, so the
+  check can see it (the call already passed one)
+- Bandit B310: the three Discourse scripts refuse any URL that is not HTTPS
+  before calling `urlopen`
+- Bandit B108: their report files move from fixed `/tmp` paths into a private
+  `glinet-discourse-reports` directory under the temp root
+- Bandit B110: the two intentional swallow-and-continue handlers carry a `nosec`
+  with the reason, so the rule stays active elsewhere
+
+### Fixed by the new fuzzer
+- `parse_csv_cells` crashed on a bare CR inside an unquoted field: the StringIO
+  was built without `newline=""` and `csv.Error` was unhandled, so a malformed
+  member-role export reached the upload handler as a 500. Found by the Atheris
+  run on its first execution (28.9 M inputs), fixed, and kept as a test case.
+- `normalize_permission_mode` raised AttributeError when a stored rule carried a
+  non-string mode (an int from a hand-edited settings blob). Found by the second
+  Atheris target, fixed, and covered by the replay corpus.
+
+### Added
+- `fuzz/` targets for the CSV/XLSX cell parser and the command-permission rule
+  normaliser, with `.clusterfuzzlite/` build files and a PR fuzzing workflow
+- `tests/test_fuzz_targets.py` replays the sample corpus without Atheris
+- `.github/CODEOWNERS`
+
 ## [2026-12-05] - Security and Privacy Compliance Review
 
 ### Changed

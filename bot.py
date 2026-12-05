@@ -12384,10 +12384,13 @@ def _discourse_stats_fetch_json(guild_id: int):
     attempts = 3
 
     def fetch_json(path: str):
+        # Held in a name so the timeout is visible to Bandit's B113 check, which
+        # cannot see through a dict subscript.
+        request_timeout = float(config["timeout_seconds"])
         for attempt in range(1, attempts + 1):
             response = requests.get(
                 f"{str(config['base_url']).rstrip('/')}{path}",
-                timeout=config["timeout_seconds"],
+                timeout=request_timeout,
                 headers=build_discourse_headers(
                     user_agent=DISCOURSE_USER_AGENT,
                     api_key=config["api_key"],
