@@ -2,6 +2,24 @@
 
 All notable changes to this project are documented in this file.
 
+## [2026-12-09] - Security Sweep
+
+### Fixed
+- Fuzz dependencies are hash-pinned. The workflow ran a bare `pip install atheris`,
+  the one install path Scorecard flagged (PinnedDependencies, alert #325); it now
+  installs `requirements-fuzz.txt` under `--require-hashes`.
+- Stale committed scan archives under `.security-reports/` are untracked. The
+  directory was already ignored, so the September reports were only repository
+  weight; new runs are not committed.
+
+### Verified
+- `pip-audit` over `requirements.lock.txt`: no known vulnerabilities.
+- Bandit over the CI scope (`app/`, `bot.py`, `web_admin.py`): no findings.
+- `gitleaks` over the full history: three findings, all in history only —
+  `FRESHDESK_API_KEY` in an old `.env.example` (now empty in the tree) and a
+  `.env` blob twice. The Discord token in that blob returns 403 on the API, so it
+  has been revoked; no live credential remains exposed.
+
 ## [2026-12-05] - Per-Guild Log Scoping
 
 ### Fixed

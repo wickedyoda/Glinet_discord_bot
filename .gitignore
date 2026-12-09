@@ -184,7 +184,6 @@ secrets-report.json
 .cursorignore
 .cursorindexingignore
 .DS_Store
-.env
 
 
 
@@ -195,7 +194,6 @@ secrets-report.json
 data/bot_data.db*
 data/*.key
 data/member_activity.key
-.env
 env.env
 _build_version.txt
 .security-reports/
