@@ -1,0 +1,10 @@
+# Fuzzing-only dependencies.
+#
+# Installed with `pip install --require-hashes -r requirements-fuzz.txt` so the
+# fuzz job is pinned the same way the runtime lock is: a compromised or
+# re-published artifact cannot be pulled in by a floating version.
+#
+# Python 3.11 (the version the fuzz workflow uses) has a manylinux wheel for
+# this release; keep the pin and the interpreter in step.
+atheris==2.3.0 \
+    --hash=sha256:e4e43d1ee4760916a84ff73c9c6cf9ac6eee80fc030479bbed43fe0b8e994981
