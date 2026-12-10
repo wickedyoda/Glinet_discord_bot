@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented in this file.
 
+## [2026-12-09] - Repository Cleanup
+
+### Changed
+- `.github/workflows/cflite-pr.yml` is now `fuzzing.yml`. The ClusterFuzzLite route was
+  abandoned in favour of direct Atheris targets, and the file name was the last thing still
+  claiming otherwise. The job name is unchanged, so the required check is unaffected.
+- The two September scan reports move from the repository root to `docs/security/`, named by
+  date. Root now holds only the documents a reader is expected to open first.
+- `.dockerignore` excludes development material: `tests/`, `fuzz/`, `.github/`, `docs*/`,
+  `reference/`, the bench scripts and the smoke test. `assets/` stays — `web_admin.py` serves
+  the favicon from `assets/images/glinet-bot-round.png`. Image verified to import and serve
+  after the change.
+
 ## [2026-12-09] - Security Sweep
 
 ### Fixed
