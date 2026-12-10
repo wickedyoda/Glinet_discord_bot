@@ -9,4 +9,19 @@ __pycache__/
 *.py[cod]
 *.log
 
+# Runtime state: the container creates /app/data at build time and the bot
+# writes its database there.
 data/
+
+# Development-only material. None of it is read at runtime: the favicon is
+# served from assets/images, which stays in the context.
+tests/
+fuzz/
+.github/
+docs/
+docs-installation/
+reference/
+bench_*.py
+smoke_deferred_imports.py
+*.zip
+.security-reports/
