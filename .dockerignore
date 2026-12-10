@@ -9,6 +9,30 @@ __pycache__/
 *.py[cod]
 *.log
 
+# Local virtualenvs. These are gitignored, but the build context is not the git
+# index: `COPY . .` sends whatever sits in the checkout, so a developer's .venv
+# was baked into the image — a second interpreter, its packages, and a stale
+# setuptools the scanner reports as a HIGH advisory against a package the image
+# never otherwise contains.
+.venv/
+venv/
+env/
+ENV/
+.audit_venv/
+
+# Tool caches and artefacts produced by running the suite locally.
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.hypothesis/
+htmlcov/
+.coverage
+.coverage.*
+*.egg-info/
+bandit-results.json
+semgrep-results.sarif
+.DS_Store
+
 # Runtime state: the container creates /app/data at build time and the bot
 # writes its database there.
 data/

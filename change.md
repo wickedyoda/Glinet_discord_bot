@@ -2,6 +2,27 @@
 
 All notable changes to this project are documented in this file.
 
+## [2026-12-10] - Build Context Hardening
+
+### Fixed
+- The Docker build context carried local development state. `.dockerignore` excluded
+  `.env`, `.git`, `tests/` and `docs/`, but not virtualenvs or tool caches, and
+  `COPY . .` copies the working tree rather than the git index — so any checkout with a
+  `.venv` produced a larger image that shipped a second interpreter and its whole
+  dependency tree. Trivy reported `setuptools 70.3.0` (CVE-2025-47273, HIGH) against that
+  copy, a package the image does not otherwise install at all. `.venv/`, `venv/`, `env/`,
+  `.audit_venv/`, the pytest/ruff/mypy caches, coverage output and scan artefacts are now
+  excluded from the context.
+- `tests/test_dockerignore_local_state.py` pins those exclusions, so the context cannot
+  grow back unnoticed.
+
+### Verified
+- Image rebuilt from a checkout that contained a `.venv`: 392 MB (was 580 MB),
+  `/app/.venv` absent, `setuptools` gone from the scan, 47 CRITICAL/HIGH with 0 fixable —
+  the Debian base packages, identical to the published image.
+- `pytest`: full suite green, `ruff check .`: clean, `bandit` (medium/medium and
+  high/high): no findings, `pip-audit`: no known vulnerabilities, `gitleaks`: no leaks.
+
 ## [2026-12-09] - Repository Cleanup
 
 ### Changed
