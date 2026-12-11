@@ -68,6 +68,8 @@ The bot integrates with GL.iNet Discourse forums (e.g., `https://forum.gl-inet.c
 - `/search_forum` — search the Discourse forum
 - `/forum_categories` — browse forum categories
 - `/view_topic` — view a specific topic
+- `/register forum_username:<name>` — link your Discord account to your forum account, so Discord messages and forum posts are counted against one member. The account must exist on the forum **and** carry the caller's Discord ID in its About Me field, which only the account's owner can edit; one forum account per member, and one member per forum account, enforced by the database.
+- `/unregister` — remove that link (the counts themselves are kept)
 
 **Environment variables:**
 - `FORUM_BASE_URL` — Discourse base URL

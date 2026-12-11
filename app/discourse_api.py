@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from html import unescape
-from urllib.parse import urljoin
+from urllib.parse import quote, urljoin
 
 import requests
 
@@ -12,6 +12,10 @@ class DiscourseApiError(RuntimeError):
 
 class DiscourseRateLimitError(DiscourseApiError):
     pass
+
+
+class DiscourseNotFoundError(DiscourseApiError):
+    """The named forum account does not exist (HTTP 404)."""
 
 
 def clean_discourse_text(value: str) -> str:
@@ -63,6 +67,8 @@ def _safe_int(value) -> int:
 
 def _raise_for_discourse_status(response: requests.Response, source_name: str, query: str = ""):
     status_code = int(getattr(response, "status_code", 0) or 0)
+    if status_code == 404:
+        raise DiscourseNotFoundError(f"{source_name} not found.")
     if status_code == 429:
         raise DiscourseRateLimitError(f"{source_name} search is rate-limited right now.")
     if status_code >= 400:
@@ -349,4 +355,50 @@ def fetch_discourse_topic(
             for post in posts
             if isinstance(post, dict)
         ],
+    }
+
+
+def fetch_discourse_user(
+    *,
+    base_url: str,
+    username: str,
+    timeout_seconds: int,
+    user_agent: str,
+    api_key: str = "",
+    api_username: str = "",
+) -> dict:
+    """Look up a public forum profile by username.
+
+    Returns the fields `/register` needs to prove the account exists and to show the
+    member it matched the right person. Raises DiscourseNotFoundError when there is no
+    such account, which is the one case worth telling the user about specifically.
+    """
+    clean_username = str(username or "").strip().lstrip("@")
+    if not clean_username:
+        raise ValueError("username is required")
+    response = requests.get(
+        f"{base_url.rstrip('/')}/u/{quote(clean_username, safe='')}.json",
+        timeout=timeout_seconds,
+        headers=build_discourse_headers(user_agent=user_agent, api_key=api_key, api_username=api_username),
+    )
+    _raise_for_discourse_status(response, "Discourse user", clean_username)
+    try:
+        payload = response.json()
+    except ValueError as exc:
+        raise DiscourseApiError("Discourse user returned invalid JSON.") from exc
+    user = payload.get("user") if isinstance(payload, dict) else None
+    if not isinstance(user, dict) or not user.get("username"):
+        raise DiscourseNotFoundError("Discourse user not found.")
+    return {
+        "id": _safe_int(user.get("id")) or None,
+        "username": str(user.get("username") or "").strip(),
+        "name": str(user.get("name") or "").strip(),
+        "title": str(user.get("title") or "").strip(),
+        "created_at": str(user.get("created_at") or ""),
+        "last_seen_at": str(user.get("last_seen_at") or ""),
+        "trust_level": _safe_int(user.get("trust_level")),
+        "bio_raw": str(user.get("bio_raw") or ""),
+        "moderator": bool(user.get("moderator")),
+        "admin": bool(user.get("admin")),
+        "profile_url": urljoin(f"{base_url.rstrip('/')}/", f"u/{quote(str(user.get('username') or clean_username), safe='')}"),
     }
