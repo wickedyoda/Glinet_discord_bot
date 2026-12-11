@@ -2,6 +2,97 @@
 
 All notable changes to this project are documented in this file.
 
+## [2026-12-11] - Forum Area and Forum Activity Export
+
+### Added
+- `discourse` permission area, and `/admin/discourse-activity/export` — the forum
+  activity table as CSV (one row per staff member, columns
+  `rank,username,posts,topics,handled,mean_reply_seconds`), with a **Download Activity
+  Export** button beside the window picker. Same conventions as the Discord activity
+  export: rank first, plain integers, seconds rather than formatted durations.
+- `ADMIN_ONLY_AREAS` in the permission model, so an area can be admin-only without
+  being invisible to `AREAS` (which drives the permission editor and the owner group).
+
+### Changed
+- Forum pages now live in their own area instead of borrowing `support`/`activity`:
+  `discourse_page`, `discourse_activity_page`, `discourse_query_page` and the forum
+  viewer blueprint. `GL.iNet Read Only`, `GL.iNet RW`, `Guild Admin` and `Read Only`
+  no longer hold it — they are scoped to the Discord server, and the forum reports name
+  forum staff and their response times. An owner can still grant `discourse.read` to a
+  custom group deliberately.
+- `discourse_page` was removed from the GL.iNet route allow-list and from the operator
+  write set, so a `glinet_rw` account can no longer edit the forum integration.
+- `OPERATOR_READS` in the seeded groups (`glinet-read-only`, `read-only`) excludes
+  admin-only areas. Existing installations keep their stored group permissions, which
+  already lack `discourse.read`; the owner reaches the pages through the admin bypass.
+
+### Verified
+- CSV builder: header, row order, zero rendering (a genuine 0 must not become a blank
+  cell), clamping of negative input, formula-injection neutralisation, filename stamp.
+- Route: admin receives `text/csv` with the expected rows; `glinet_read_only`,
+  `glinet_rw` and `read_only` are redirected to the dashboard from both the page and
+  the export; the page carries the download link for an admin.
+- Permission matrix: every non-admin role lacks `discourse.read`/`write`; each forum
+  endpoint resolves to the `discourse` area.
+
+## [2026-12-11] - Member Links (Discord ↔ Forum)
+
+### Added
+- `/register forum_username:<name>` associates a Discord member with their GL.iNet
+  forum account, so the two activity records can be read as one member instead of two.
+  The username is looked up on the forum (`GET /u/<name>.json`) before anything is
+  written; a misspelling or a missing account is reported instead of stored.
+- Ownership proof, because existence is not ownership: the caller's Discord ID must
+  appear in the forum profile's About Me (`bio_raw`), the one field only that account's
+  owner can edit. Without it `/register` explains what to add and writes nothing.
+  Matching is an exact digit-string test, so two unrelated numbers cannot be stitched
+  into an ID.
+- Two-step approval. `/register` stores the proven claim as `pending`, and it joins
+  nothing until a moderator approves it. `member_links.status` is constrained to
+  `pending`/`approved`; `pending` rows are deliberately excluded from
+  `discord_user_ids_for_forum_usernames()`, so a wrong claim cannot contaminate a
+  member's counts while it waits.
+- Moderator commands, public in the catalogue but defaulting to moderator roles:
+  `/link pending` (queue), `/link approve`, `/link reject`, `/link map` (staff voucher
+  for pairs whose names differ), `/link suggest` (name matches proposed, never applied).
+- `scripts/member_links_bulk.py` — the first-pass import for existing staff and
+  regulars: `--csv discord_id,forum_username`, dry run by default, `--apply` to write,
+  per-row forum verification, conflicts and bad lines reported without stopping the run.
+- `/unregister` removes the link. Counts already recorded are left alone — the link is
+  an association, not a data source.
+- `app/member_links.py` and the `member_links` table (created by `ensure_db_schema`).
+  Two constraints are enforced in SQLite rather than trusted to callers: one forum
+  account per member (primary key on `guild_id, user_id`) and one member per forum
+  account (`UNIQUE` on `guild_id, forum_username_lower`, so `AdamK` and `adamk` collide).
+  `discord_user_ids_for_forum_usernames()` is the join used to fold `discourse_posts`
+  (keyed by username) onto `member_activity` (keyed by user ID).
+- `fetch_discourse_user()` in `app/discourse_api.py`, plus `DiscourseNotFoundError`, a
+  `DiscourseApiError` subclass so existing `except DiscourseApiError` callers keep working.
+- `register` and `unregister` in the command-permission catalogue (public by default,
+  overridable per guild like any other command).
+
+### Verified
+- `tests/test_member_links.py` (52) and `tests/test_discourse_user_lookup.py` (10):
+  full suite 903 passed; `ruff check .` and bandit clean.
+- Schema applied to a copy of the production database (43 MB, 45 tables): table and
+  indexes created without touching existing data; a test link joined `charles2`
+  (1,381 forum posts) to the maintainer's Discord account (11,902 messages).
+- Migration test: an older `member_links` table gains `status`/`reviewed_by`/
+  `reviewed_at` in place, and pre-existing rows stay `approved` so no working join is
+  demoted on upgrade.
+- Live lookup against forum.gl-inet.com returned `AdamK` (id 11919, GL.iNet Staff) and
+  `DiscourseNotFoundError` for a non-existent name.
+- Bulk script run against a scratch database: dry run predicted a case-insensitive
+  duplicate (`AdamK` then `adamk`) as a conflict, rejected `Wrong Name` as not a
+  username, and `--apply` wrote only the valid row; against the live forum it resolved
+  `AdamK` and `wickedyoda` and reported a 404 for a bogus name.
+
+### Limits
+- A member who removes their Discord ID from the forum bio later keeps the link; the
+  check runs at registration, not on every read. Re-running `/register` re-verifies.
+- Staff who never edit their bio cannot use `/register` until they add the ID. That is
+  the intended cost of proof rather than a defect to work around.
+
 ## [2026-12-10] - Build Context Hardening
 
 ### Fixed

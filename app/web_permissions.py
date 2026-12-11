@@ -30,6 +30,7 @@ AREAS = (
     "moderation",
     "members",
     "activity",
+    "discourse",
     "chat_automation",
     "feeds",
     "monitoring",
@@ -37,6 +38,14 @@ AREAS = (
     "bot_config",
     "system",
 )
+
+# Areas whose contents belong to the forum and its integration. Guarding this as its
+# own area is why the GL.iNet roles lost forum access: `support.read` used to open the
+# Forums settings page and `activity.read` the forum reports, so a role that was meant
+# for Discord moderation could read and export the forum's staff statistics. Forum
+# access is now a grant an owner makes deliberately, never a side effect of reading
+# Discord activity.
+ADMIN_ONLY_AREAS = frozenset({"discourse"})
 
 # Endpoint -> area for state-changing requests the operator roles may currently
 # perform. Derived from the two allow-lists that lived in web_admin; `account` is
@@ -59,7 +68,7 @@ ENDPOINT_AREAS = {
     "service_monitors_page": "monitoring",
     "uptime_kuma_page": "monitoring",
     # support
-    "discourse_page": "support",
+    "discourse_page": "discourse",
     # bot configuration
     "guild_settings": "bot_config",
     "command_permissions": "bot_config",
@@ -120,15 +129,24 @@ _OPERATOR_WRITE_AREAS = frozenset(
 
 
 def build_role_permissions() -> dict[str, frozenset[str]]:
-    """role -> permission set. Reads for every area, writes per the matrix."""
-    reads = {f"{area}.read" for area in AREAS}
+    """role -> permission set. Reads for every area except the admin-only ones.
+
+    The forum area is the exception to "everyone reads everything": it is admin-only
+    by being absent from the non-admin read sets, and it is absent from every write
+    set below, so no operator role can reach a forum page or change its settings.
+    """
+    all_reads = {f"{area}.read" for area in AREAS}
+    operator_reads = all_reads - {f"{area}.read" for area in ADMIN_ONLY_AREAS}
     table: dict[str, frozenset[str]] = {}
     for role in ("admin", "guild_admin", "glinet_rw", "glinet_read_only", "read_only"):
         if role == "admin":
+            reads = all_reads
             writes = {f"{area}.write" for area in AREAS}
         elif role in ("guild_admin", "glinet_rw"):
+            reads = operator_reads
             writes = {f"{area}.write" for area in _OPERATOR_WRITE_AREAS}
         else:
+            reads = operator_reads
             writes = set()
         table[role] = frozenset(reads | writes)
     return table
@@ -213,10 +231,13 @@ READ_ENDPOINT_AREAS = {
     # activity
     "activity_page": "activity",
     "activity_options_page": "activity",
-    "discourse_query_page": "activity",
     "member_activity_page": "activity",
     "member_activity_export": "activity",
-    "discourse_activity_page": "activity",
+    # forum -- its own area, held by owners only (see ADMIN_ONLY_AREAS)
+    "discourse_query_page": "discourse",
+    "discourse_activity_page": "discourse",
+    "discourse_activity_export": "discourse",
+    "discourse_viewer.discourse_viewer_page": "discourse",
     # moderation and members
     "cases_page": "moderation",
     "automod_page": "moderation",
@@ -238,7 +259,6 @@ READ_ENDPOINT_AREAS = {
     "public_observability_alias": "monitoring",
     "public_observability_everything": "monitoring",
     # support
-    "discourse_viewer.discourse_viewer_page": "support",
     "freshdesk_viewer.freshdesk_viewer_page": "support",
     # bot configuration
     "settings": "bot_config",

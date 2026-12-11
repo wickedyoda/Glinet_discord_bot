@@ -3590,26 +3590,11 @@ def test_guild_admin_only_sees_assigned_guilds_and_can_manage_them(tmp_path: Pat
     assert moderation_response.status_code == 200
     assert b"Guild settings updated by guild-admin@example.com." in moderation_response.data
 
-    discourse_response = client.post(
-        "/admin/discourse",
-        data={
-            "discourse_enabled": "1",
-            "discourse_base_url": "https://forum.gl-inet.com",
-            "discourse_api_username": "guild-admin-bot",
-            "discourse_profile_name": "Guild Admin Forum Bot",
-            "discourse_request_timeout_seconds": "15",
-            "discourse_feature_search": "1",
-            "discourse_feature_topic_lookup": "1",
-            "discourse_feature_categories": "1",
-            "discourse_feature_create_topic": "0",
-            "discourse_feature_reply": "0",
-            "csrf_token": _page_csrf_token(client, "/admin/discourse"),
-        },
-        base_url="https://docker.example:8443",
-        follow_redirects=True,
-    )
-    assert discourse_response.status_code == 200
-    assert b"Guild settings updated by guild-admin@example.com." in discourse_response.data
+    # Forum settings are in the `discourse` area now: a Guild Admin runs a Discord
+    # server and has no business editing the forum integration.
+    discourse_page = client.get("/admin/discourse", base_url="https://docker.example:8443")
+    assert discourse_page.status_code == 302
+    assert discourse_page.headers["Location"].endswith("/admin/dashboard")
 
     blocked_select_response = client.post(
         "/admin/select-guild",

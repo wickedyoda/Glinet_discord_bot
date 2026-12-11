@@ -74,6 +74,7 @@ from app.discourse_announcements import (
 )
 from app.discourse_api import (
     DiscourseApiError,
+    DiscourseNotFoundError,
     DiscourseRateLimitError,
     _raise_for_discourse_status,
     build_discourse_headers,
@@ -83,6 +84,7 @@ from app.discourse_api import (
     fetch_discourse_tag_topics,
     fetch_discourse_tags,
     fetch_discourse_topic,
+    fetch_discourse_user,
     search_discourse_topics,
 )
 from app.discourse_integration import (
@@ -145,6 +147,23 @@ from app.member_activity_backfill import (
 )
 from app.member_activity_backfill import (
     state_key as member_activity_backfill_state_key,
+)
+from app.member_links import (
+    STATUS_APPROVED,
+    ForumLinkConflict,
+    approve_link,
+    bio_confirms_discord_id,
+    ensure_member_links_schema,
+    get_link_by_forum_username,
+    get_member_link,
+    link_member,
+    list_member_links,
+    normalize_forum_username,
+    pending_links,
+    reject_link,
+    request_link,
+    suggest_links,
+    unlink_member,
 )
 from app.moderation_cases import cases_to_csv, query_cases
 from app.moderation_runtime import apply_bad_word_moderation as apply_bad_word_moderation_impl
@@ -2387,6 +2406,7 @@ def ensure_db_schema():
         command_permission_columns = {str(row["name"]) for row in conn.execute("PRAGMA table_info(command_permissions)").fetchall()}
         ensure_role_access_schema_locked(conn)
         ensure_reaction_roles_schema_locked(conn)
+        ensure_member_links_schema(conn)
 
         tag_response_columns = {str(row["name"]) for row in conn.execute("PRAGMA table_info(tag_responses)").fetchall()}
         if "guild_id" not in tag_response_columns:
@@ -15808,6 +15828,454 @@ async def forum_search(interaction: discord.Interaction, query: str, limit: int 
         await interaction.response.send_message(
             "An error occurred while searching the forum.", ephemeral=True
         )
+
+
+@tree.command(
+    name="register",
+    description="Link your Discord and forum accounts (put your Discord ID in your forum About Me first)",
+)
+@app_commands.describe(forum_username="Your forum username (from forum.gl-inet.com/u/<name>)")
+@app_commands.checks.cooldown(1, 10.0)
+async def register_member(interaction: discord.Interaction, forum_username: str):
+    """Claim a forum account so forum and Discord activity count as one member."""
+    if not await ensure_interaction_command_access(interaction, "register"):
+        return
+
+    if interaction.guild is None:
+        await interaction.response.send_message(
+            "Run this inside the server, not in a direct message.", ephemeral=True
+        )
+        return
+
+    username = normalize_forum_username(forum_username)
+    if not username:
+        await interaction.response.send_message(
+            "That is not a forum username. Use the name from your profile URL — "
+            "`forum.gl-inet.com/u/YourName` — without the `@`.",
+            ephemeral=True,
+        )
+        return
+
+    guild_id = interaction.guild.id
+    forum_settings = resolve_discourse_forum_settings(guild_id)
+    if not forum_settings.get("enabled"):
+        await interaction.response.send_message(
+            "Forum linking is not configured on this server.", ephemeral=True
+        )
+        return
+
+    with with_db() as conn:
+        existing = get_member_link(conn, guild_id=guild_id, user_id=interaction.user.id)
+        owner = get_link_by_forum_username(conn, guild_id=guild_id, forum_username=username)
+
+    if owner is not None and int(owner["user_id"]) != int(interaction.user.id):
+        await interaction.response.send_message(
+            f"The forum account **{username}** is already linked to another member. "
+            "If that account is yours, ask an administrator to clear the old link.",
+            ephemeral=True,
+        )
+        return
+
+    # The HTTP lookup can take a second or two; defer so Discord does not time the reply out.
+    await interaction.response.defer(ephemeral=True)
+    try:
+        profile = await asyncio.to_thread(
+            fetch_discourse_user,
+            base_url=forum_settings["base_url"],
+            username=username,
+            timeout_seconds=int(forum_settings.get("timeout_seconds") or FORUM_REQUEST_TIMEOUT_SECONDS),
+            user_agent=DISCOURSE_USER_AGENT,
+            api_key=forum_settings.get("api_key") or "",
+            api_username=forum_settings.get("api_username") or "",
+        )
+    except DiscourseNotFoundError:
+        await send_safe_interaction_message(
+            interaction,
+            f"No forum account named **{username}** exists. Check the spelling on "
+            "forum.gl-inet.com and try again.",
+            ephemeral=True,
+        )
+        return
+    except DiscourseRateLimitError:
+        await send_safe_interaction_message(
+            interaction,
+            "The forum is rate-limiting lookups right now. Try again in a minute.",
+            ephemeral=True,
+        )
+        return
+    except Exception:
+        logger.exception("Forum account lookup failed for %s", username)
+        await send_safe_interaction_message(
+            interaction,
+            "I could not reach the forum to verify that account. Try again later.",
+            ephemeral=True,
+        )
+        return
+
+    canonical = profile["username"]
+    if not bio_confirms_discord_id(profile.get("bio_raw"), interaction.user.id):
+        await send_safe_interaction_message(
+            interaction,
+            f"**{canonical}** exists, but I cannot yet prove it is yours.\n\n"
+            "Open your forum profile — "
+            f"<{forum_settings['base_url'].rstrip('/')}/u/{canonical}/preferences/profile> — "
+            f"put your Discord ID `{interaction.user.id}` anywhere in **About Me**, save, "
+            "then run `/register` again. You can remove it once the link is made.\n\n"
+            "Only that account's owner can edit its profile, which is why it counts as proof.",
+            ephemeral=True,
+        )
+        return
+
+    try:
+        with with_db(commit=True) as conn:
+            request_link(
+                conn,
+                guild_id=guild_id,
+                user_id=interaction.user.id,
+                forum_username=canonical,
+                forum_user_id=profile.get("id"),
+                forum_display_name=profile.get("name") or "",
+                discord_name=str(interaction.user),
+            )
+    except ForumLinkConflict as exc:
+        await send_safe_interaction_message(
+            interaction,
+            f"The forum account **{exc.forum_username}** was claimed by another member "
+            "while I was verifying it. Nothing has been changed.",
+            ephemeral=True,
+        )
+        return
+
+    logger.info(
+        "Member link requested: discord=%s guild=%s forum=%s (previous=%s)",
+        interaction.user.id,
+        guild_id,
+        canonical,
+        (existing or {}).get("forum_username") or "none",
+    )
+
+    detail = " · ".join(
+        part
+        for part in (
+            f"forum ID {profile['id']}" if profile.get("id") else "",
+            f"joined {profile['created_at'][:10]}" if profile.get("created_at") else "",
+            profile.get("title") or "",
+        )
+        if part
+    )
+    changed = ""
+    if existing and str(existing.get("forum_username_lower") or "") != canonical.lower():
+        changed = f"\n\nThis replaces your previous link to **{existing['forum_username']}**."
+    await send_safe_interaction_message(
+        interaction,
+        f"✅ Ownership confirmed for forum account **{canonical}**"
+        + (f" ({detail})" if detail else "")
+        + ".\n\nYour link is **waiting for a moderator**. Until it is approved you still "
+        "count as two separate members; nothing is lost, it simply is not joined yet. "
+        "`/unregister` cancels the request." + changed,
+        ephemeral=True,
+    )
+
+
+@tree.command(
+    name="unregister",
+    description="Remove the link between your Discord account and your forum account",
+)
+@app_commands.checks.cooldown(1, 10.0)
+async def unregister_member(interaction: discord.Interaction):
+    """Remove this member's forum link; the counts themselves are kept."""
+    if not await ensure_interaction_command_access(interaction, "unregister"):
+        return
+
+    if interaction.guild is None:
+        await interaction.response.send_message(
+            "Run this inside the server, not in a direct message.", ephemeral=True
+        )
+        return
+
+    guild_id = interaction.guild.id
+    with with_db(commit=True) as conn:
+        existing = get_member_link(conn, guild_id=guild_id, user_id=interaction.user.id)
+        removed = unlink_member(conn, guild_id=guild_id, user_id=interaction.user.id)
+
+    if not removed:
+        await interaction.response.send_message(
+            "There is no forum account linked to you.", ephemeral=True
+        )
+        return
+
+    logger.info(
+        "Member link removed: discord=%s guild=%s forum=%s",
+        interaction.user.id,
+        guild_id,
+        (existing or {}).get("forum_username") or "?",
+    )
+    await interaction.response.send_message(
+        f"Removed the link to forum account **{(existing or {}).get('forum_username') or 'unknown'}**. "
+        "Your message counts are unchanged.",
+        ephemeral=True,
+    )
+
+
+link_group = app_commands.Group(
+    name="link",
+    description="Review Discord to forum account links (moderators)",
+)
+tree.add_command(link_group)
+
+
+def _link_request_line(row: dict) -> str:
+    asked = str(row.get("created_at") or "")[:10] or "unknown date"
+    forum_name = str(row.get("forum_username") or "?")
+    return f"• <@{int(row['user_id'])}> → **{forum_name}** (asked {asked})"
+
+
+@link_group.command(name="pending", description="Show link requests waiting for approval")
+async def link_pending_command(interaction: discord.Interaction):
+    if not await _require_moderator(interaction, "link_pending"):
+        return
+    if interaction.guild is None:
+        await interaction.response.send_message("This command only works in a server.", ephemeral=True)
+        return
+
+    with with_db() as conn:
+        rows = pending_links(conn, guild_id=interaction.guild.id, limit=20)
+
+    if not rows:
+        await interaction.response.send_message(
+            "No link requests are waiting for approval.", ephemeral=True
+        )
+        return
+
+    lines = "\n".join(_link_request_line(row) for row in rows)
+    await interaction.response.send_message(
+        f"**{len(rows)} link request(s) waiting**\n{lines}\n\n"
+        "Approve with `/link approve member:` or decline with `/link reject member:`.",
+        ephemeral=True,
+    )
+
+
+@link_group.command(name="approve", description="Approve a member's pending forum link")
+@app_commands.describe(member="The Discord member whose request you are approving")
+async def link_approve_command(interaction: discord.Interaction, member: discord.Member):
+    if not await _require_moderator(interaction, "link_approve"):
+        return
+    if interaction.guild is None:
+        await interaction.response.send_message("This command only works in a server.", ephemeral=True)
+        return
+
+    with with_db(commit=True) as conn:
+        row = approve_link(
+            conn,
+            guild_id=interaction.guild.id,
+            user_id=member.id,
+            reviewed_by=str(interaction.user),
+        )
+
+    if row is None:
+        await interaction.response.send_message(
+            f"{member.mention} has no link request. They need to run `/register` first.",
+            ephemeral=True,
+        )
+        return
+
+    logger.info(
+        "Member link approved: discord=%s guild=%s forum=%s by=%s",
+        member.id, interaction.guild.id, row.get("forum_username"), interaction.user.id,
+    )
+    await interaction.response.send_message(
+        f"Approved: {member.mention} is now **{row.get('forum_username')}** on the forum. "
+        "Their posts and messages will be counted as one member from the next activity refresh.",
+        ephemeral=True,
+    )
+    try:
+        await member.send(
+            f"Your forum account **{row.get('forum_username')}** is now linked to your Discord "
+            f"account on **{interaction.guild.name}**. Forum posts and Discord messages are "
+            "counted against one member."
+        )
+    except (discord.Forbidden, discord.HTTPException):
+        logger.info("Could not DM %s about the approved link", member.id)
+
+
+@link_group.command(name="reject", description="Decline and remove a pending forum link")
+@app_commands.describe(member="The Discord member whose request you are declining")
+async def link_reject_command(interaction: discord.Interaction, member: discord.Member):
+    if not await _require_moderator(interaction, "link_reject"):
+        return
+    if interaction.guild is None:
+        await interaction.response.send_message("This command only works in a server.", ephemeral=True)
+        return
+
+    with with_db(commit=True) as conn:
+        row = reject_link(conn, guild_id=interaction.guild.id, user_id=member.id)
+
+    if row is None:
+        await interaction.response.send_message(
+            f"{member.mention} has no link request to decline.", ephemeral=True
+        )
+        return
+
+    logger.info(
+        "Member link rejected: discord=%s guild=%s forum=%s by=%s",
+        member.id, interaction.guild.id, row.get("forum_username"), interaction.user.id,
+    )
+    await interaction.response.send_message(
+        f"Declined the request from {member.mention} to link **{row.get('forum_username')}**. "
+        "Nothing was linked, and they can ask again.",
+        ephemeral=True,
+    )
+
+
+@link_group.command(name="map", description="Create an approved link for a member (staff mapping)")
+@app_commands.describe(
+    member="The Discord member",
+    forum_username="Their forum username (staff vouch for the identity here)",
+)
+async def link_map_command(
+    interaction: discord.Interaction, member: discord.Member, forum_username: str
+):
+    if not await _require_moderator(interaction, "link_map"):
+        return
+    if interaction.guild is None:
+        await interaction.response.send_message("This command only works in a server.", ephemeral=True)
+        return
+
+    username = normalize_forum_username(forum_username)
+    if not username:
+        await interaction.response.send_message(
+            "That is not a forum username — use the name from `forum.gl-inet.com/u/YourName`.",
+            ephemeral=True,
+        )
+        return
+
+    forum_settings = resolve_discourse_forum_settings(interaction.guild.id)
+    if not forum_settings.get("enabled"):
+        await interaction.response.send_message(
+            "Forum linking is not configured on this server.", ephemeral=True
+        )
+        return
+
+    await interaction.response.defer(ephemeral=True)
+    try:
+        profile = await asyncio.to_thread(
+            fetch_discourse_user,
+            base_url=forum_settings["base_url"],
+            username=username,
+            timeout_seconds=int(forum_settings.get("timeout_seconds") or FORUM_REQUEST_TIMEOUT_SECONDS),
+            user_agent=DISCOURSE_USER_AGENT,
+            api_key=forum_settings.get("api_key") or "",
+            api_username=forum_settings.get("api_username") or "",
+        )
+    except DiscourseNotFoundError:
+        await send_safe_interaction_message(
+            interaction,
+            f"No forum account named **{username}** exists.",
+            ephemeral=True,
+        )
+        return
+    except Exception:
+        logger.exception("Forum lookup failed while mapping %s", username)
+        await send_safe_interaction_message(
+            interaction,
+            "I could not reach the forum to verify that account. Try again later.",
+            ephemeral=True,
+        )
+        return
+
+    canonical = profile["username"]
+    try:
+        with with_db(commit=True) as conn:
+            row = link_member(
+                conn,
+                guild_id=interaction.guild.id,
+                user_id=member.id,
+                forum_username=canonical,
+                forum_user_id=profile.get("id"),
+                forum_display_name=profile.get("name") or "",
+                discord_name=str(member),
+                status=STATUS_APPROVED,
+                reviewed_by=str(interaction.user),
+            )
+    except ForumLinkConflict as exc:
+        await send_safe_interaction_message(
+            interaction,
+            f"**{exc.forum_username}** is already linked to <@{exc.user_id}>. "
+            "Unlink that member first if the mapping is wrong.",
+            ephemeral=True,
+        )
+        return
+
+    logger.info(
+        "Member link mapped: discord=%s guild=%s forum=%s by=%s",
+        member.id, interaction.guild.id, canonical, interaction.user.id,
+    )
+    await send_safe_interaction_message(
+        interaction,
+        f"Mapped {member.mention} to forum account **{canonical}**"
+        + (f" (forum ID {profile['id']})" if profile.get("id") else "")
+        + f" as approved, recorded against {row.get('reviewed_by') or 'you'}.",
+        ephemeral=True,
+    )
+
+
+@link_group.command(name="suggest", description="Propose links where Discord and forum names match")
+async def link_suggest_command(interaction: discord.Interaction):
+    if not await _require_moderator(interaction, "link_suggest"):
+        return
+    if interaction.guild is None:
+        await interaction.response.send_message("This command only works in a server.", ephemeral=True)
+        return
+
+    with with_db() as conn:
+        staff_rows = conn.execute("SELECT username FROM discourse_staff").fetchall()
+        poster_rows = conn.execute(
+            "SELECT username FROM discourse_posts GROUP BY username"
+            " ORDER BY COUNT(*) DESC LIMIT 300"
+        ).fetchall()
+        linked = list_member_links(conn, guild_id=interaction.guild.id, limit=1000)
+
+    accounts: dict[str, dict] = {}
+    for row in staff_rows:
+        name = str(row[0] or "").strip()
+        if name:
+            accounts.setdefault(name.lower(), {"username": name})
+    for row in poster_rows:
+        name = str(row[0] or "").strip()
+        if name:
+            accounts.setdefault(name.lower(), {"username": name})
+
+    members = [
+        {"user_id": m.id, "display_name": m.display_name, "name": m.name}
+        for m in interaction.guild.members
+        if not m.bot
+    ]
+    proposals = suggest_links(
+        members,
+        list(accounts.values()),
+        linked_usernames=[row.get("forum_username_lower") for row in linked],
+        linked_user_ids=[row.get("user_id") for row in linked],
+        limit=15,
+    )
+
+    if not proposals:
+        await interaction.response.send_message(
+            "No name matches left to propose. `/link map` covers the ones with different names.",
+            ephemeral=True,
+        )
+        return
+
+    lines = "\n".join(
+        f"• <@{item['user_id']}> → **{item['forum_username']}**"
+        + ("" if item["exact"] else " (spacing differs)")
+        for item in proposals
+    )
+    await interaction.response.send_message(
+        f"**{len(proposals)} possible link(s)** — a guess, not a fact:\n{lines}\n\n"
+        "Confirm one with `/link map member: forum_username:`.",
+        ephemeral=True,
+    )
+
 
 @tree.command(
     name="submitrole",
