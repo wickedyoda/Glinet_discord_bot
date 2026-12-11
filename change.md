@@ -2,6 +2,39 @@
 
 All notable changes to this project are documented in this file.
 
+## [2026-12-11] - Forum Area and Forum Activity Export
+
+### Added
+- `discourse` permission area, and `/admin/discourse-activity/export` — the forum
+  activity table as CSV (one row per staff member, columns
+  `rank,username,posts,topics,handled,mean_reply_seconds`), with a **Download Activity
+  Export** button beside the window picker. Same conventions as the Discord activity
+  export: rank first, plain integers, seconds rather than formatted durations.
+- `ADMIN_ONLY_AREAS` in the permission model, so an area can be admin-only without
+  being invisible to `AREAS` (which drives the permission editor and the owner group).
+
+### Changed
+- Forum pages now live in their own area instead of borrowing `support`/`activity`:
+  `discourse_page`, `discourse_activity_page`, `discourse_query_page` and the forum
+  viewer blueprint. `GL.iNet Read Only`, `GL.iNet RW`, `Guild Admin` and `Read Only`
+  no longer hold it — they are scoped to the Discord server, and the forum reports name
+  forum staff and their response times. An owner can still grant `discourse.read` to a
+  custom group deliberately.
+- `discourse_page` was removed from the GL.iNet route allow-list and from the operator
+  write set, so a `glinet_rw` account can no longer edit the forum integration.
+- `OPERATOR_READS` in the seeded groups (`glinet-read-only`, `read-only`) excludes
+  admin-only areas. Existing installations keep their stored group permissions, which
+  already lack `discourse.read`; the owner reaches the pages through the admin bypass.
+
+### Verified
+- CSV builder: header, row order, zero rendering (a genuine 0 must not become a blank
+  cell), clamping of negative input, formula-injection neutralisation, filename stamp.
+- Route: admin receives `text/csv` with the expected rows; `glinet_read_only`,
+  `glinet_rw` and `read_only` are redirected to the dashboard from both the page and
+  the export; the page carries the download link for an admin.
+- Permission matrix: every non-admin role lacks `discourse.read`/`write`; each forum
+  endpoint resolves to the `discourse` area.
+
 ## [2026-12-11] - Member Links (Discord ↔ Forum)
 
 ### Added

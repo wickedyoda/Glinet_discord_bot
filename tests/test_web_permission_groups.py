@@ -12,7 +12,7 @@ import sqlite3
 import pytest
 
 from app.web_groups import (
-    ALL_READS,
+    OPERATOR_READS,
     OWNER_PERMISSIONS,
     assign_user,
     delete_group,
@@ -60,7 +60,12 @@ def test_seeds_the_legacy_roles_as_groups(conn):
     groups = {group["slug"]: group for group in list_groups(conn)}
     assert {"owner", "guild-admin", "glinet-rw", "glinet-read-only", "read-only"} <= set(groups)
     assert set(groups["owner"]["permissions"]) == set(OWNER_PERMISSIONS)
-    assert set(groups["read-only"]["permissions"]) == set(ALL_READS)
+    assert set(groups["read-only"]["permissions"]) == set(OPERATOR_READS)
+    assert set(groups["glinet-read-only"]["permissions"]) == set(OPERATOR_READS)
+    # The forum is not part of "everything" for a Discord-scoped group.
+    for slug in ("glinet-rw", "glinet-read-only", "read-only"):
+        assert "discourse.read" not in groups[slug]["permissions"]
+    assert "discourse.read" in groups["owner"]["permissions"]
     assert groups["owner"]["is_system"] is True
 
 

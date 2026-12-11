@@ -393,4 +393,7 @@ def test_an_environment_only_option_is_shown_and_survives_a_save(tmp_path: Path,
 def test_the_forum_query_page_is_in_the_activity_area():
     from app.web_permissions import read_area_for_endpoint
 
-    assert read_area_for_endpoint("discourse_query_page") == "activity"
+    # The forum reports live in their own area so a role scoped to Discord cannot read
+    # them by holding `activity.read`.
+    assert read_area_for_endpoint("discourse_query_page") == "discourse"
+    assert read_area_for_endpoint("discourse_activity_page") == "discourse"

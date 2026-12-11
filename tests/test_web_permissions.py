@@ -10,6 +10,7 @@ from __future__ import annotations
 import pytest
 
 from app.web_permissions import (
+    ADMIN_ONLY_AREAS,
     ADMIN_ONLY_PENDING_MAPPING,
     AREAS,
     ENDPOINT_AREAS,
@@ -17,6 +18,7 @@ from app.web_permissions import (
     WRITE_EXEMPT_ENDPOINTS,
     endpoint_permission,
     permissions_for_role,
+    read_area_for_endpoint,
     user_has_permission,
     write_endpoints_for_role,
 )
@@ -49,8 +51,13 @@ READ_ROLES = ("glinet_read_only", "read_only")
 
 
 def test_endpoint_set_matches_the_previous_allowlist():
-    """Adopting the model must not change who can write what."""
-    expected = _LEGACY_ALLOWLIST - WRITE_EXEMPT_ENDPOINTS
+    """Adopting the model must not change who can write what.
+
+    One deliberate exception landed later: `discourse_page` moved from the `support`
+    area to `discourse`, so the GL.iNet roles lost the forum settings page. That is a
+    revocation on purpose, not drift.
+    """
+    expected = (_LEGACY_ALLOWLIST - WRITE_EXEMPT_ENDPOINTS) - {"discourse_page"}
     for role in OPERATOR_ROLES:
         assert write_endpoints_for_role(role) == expected, role
 
@@ -76,10 +83,44 @@ def test_read_only_roles_can_write_nothing(role):
 
 
 @pytest.mark.parametrize("role", ["admin", "guild_admin", "glinet_rw", "glinet_read_only", "read_only"])
-def test_every_role_can_read_every_area(role):
+def test_every_role_can_read_every_area_except_the_admin_only_ones(role):
+    """Reading Discord activity must not imply reading the forum.
+
+    The GL.iNet roles are scoped to the Discord server. The forum has its own audience
+    and its own area, so "reads every page" became "reads every page it was granted".
+    """
     perms = permissions_for_role(role)
-    missing = [a for a in AREAS if f"{a}.read" not in perms]
+    expected = [a for a in AREAS if a not in ADMIN_ONLY_AREAS] if role != "admin" else list(AREAS)
+    missing = [a for a in expected if f"{a}.read" not in perms]
     assert missing == [], f"{role} cannot read {missing}"
+    if role != "admin":
+        for area in ADMIN_ONLY_AREAS:
+            assert f"{area}.read" not in perms
+            assert f"{area}.write" not in perms
+
+
+@pytest.mark.parametrize("role", ["guild_admin", "glinet_rw", "glinet_read_only", "read_only"])
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        "discourse_page",
+        "discourse_activity_page",
+        "discourse_activity_export",
+        "discourse_query_page",
+        "discourse_viewer.discourse_viewer_page",
+    ],
+)
+def test_forum_pages_are_closed_to_every_non_admin_role(role, endpoint):
+    """Each forum surface maps to the `discourse` area, which no operator role holds."""
+    assert read_area_for_endpoint(endpoint) == "discourse"
+    assert "discourse.read" not in permissions_for_role(role)
+
+
+def test_admin_can_read_and_write_the_forum_area():
+    perms = permissions_for_role("admin")
+    assert "discourse.read" in perms
+    assert "discourse.write" in perms
+    assert read_area_for_endpoint("discourse_activity_export") == "discourse"
 
 
 def test_admin_can_write_every_area():
