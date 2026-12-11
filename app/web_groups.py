@@ -20,7 +20,7 @@ import json
 import re
 from datetime import UTC, datetime
 
-from app.web_permissions import AREAS
+from app.web_permissions import ADMIN_ONLY_AREAS, AREAS
 
 SCOPE_MODES = ("all", "assigned", "pinned")
 
@@ -60,7 +60,10 @@ OPERATOR_WRITE_AREAS = (
 ALL_READS = frozenset(f"{area}.read" for area in AREAS)
 ALL_WRITES = frozenset(f"{area}.write" for area in AREAS)
 OWNER_PERMISSIONS = ALL_READS | ALL_WRITES
-OPERATOR_PERMISSIONS = ALL_READS | frozenset(f"{area}.write" for area in OPERATOR_WRITE_AREAS)
+# Every seeded group except the owner: no forum area, and no write to it. The forum
+# belongs to the forum team, not to whoever happens to moderate Discord.
+OPERATOR_READS = ALL_READS - frozenset(f"{area}.read" for area in ADMIN_ONLY_AREAS)
+OPERATOR_PERMISSIONS = OPERATOR_READS | frozenset(f"{area}.write" for area in OPERATOR_WRITE_AREAS)
 
 
 def _now() -> str:
@@ -97,7 +100,7 @@ def default_groups() -> list[dict]:
             "slug": "glinet-read-only",
             "name": "GL.iNet Read Only",
             "description": "Reads every page for the GL.iNet Community server; changes nothing.",
-            "permissions": sorted(ALL_READS),
+            "permissions": sorted(OPERATOR_READS),
             "scope_mode": "pinned",
             "is_system": 1,
         },
@@ -105,7 +108,7 @@ def default_groups() -> list[dict]:
             "slug": "read-only",
             "name": "Read Only",
             "description": "Reads every page for whichever server is selected; changes nothing.",
-            "permissions": sorted(ALL_READS),
+            "permissions": sorted(OPERATOR_READS),
             "scope_mode": "all",
             "is_system": 1,
         },

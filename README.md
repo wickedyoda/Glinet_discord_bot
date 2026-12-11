@@ -60,9 +60,12 @@ The bot integrates with GL.iNet Discourse forums (e.g., `https://forum.gl-inet.c
 
 **Web Admin interface:**
 - `/admin/discourse` — configure Discourse integration settings (base URL, API key, username, profile, timeout, features, enabled state)
-- `/admin/discourse/viewer` — **read-only forum viewer** showing live categories, recent topics, and a search page. Accessible to all web users; only admins can edit settings.
+- `/admin/discourse/viewer` — **read-only forum viewer** showing live categories, recent topics, and a search page
 - `/admin/discourse/viewer/search?q=...` — search the Discourse forum
 - `/admin/discourse/viewer/api/categories` and `/admin/discourse/viewer/api/topics` — backing AJAX endpoints
+- `/admin/discourse-activity` — staff posts, reply times and coverage per window, with **Download Activity Export** for the table as CSV (`/admin/discourse-activity/export?days=90`, columns `rank,username,posts,topics,handled,mean_reply_seconds`)
+
+**Forum permissions.** Every forum page and endpoint lives in the `discourse` area, which only the Owner group holds. `GL.iNet Read Only`, `GL.iNet RW`, `Guild Admin` and `Read Only` do **not** include it: those roles are scoped to the Discord server, and the forum reports name forum staff and their response times. An owner can grant `discourse.read` to a custom group deliberately; it is never a side effect of reading Discord activity.
 
 **Discord commands:**
 - `/search_forum` — search the Discourse forum
