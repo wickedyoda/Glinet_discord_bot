@@ -10,7 +10,9 @@ import sqlite3
 import pytest
 
 from app.member_links import (
+    STATUS_APPROVED,
     ForumLinkConflict,
+    approve_link,
     bio_confirms_discord_id,
     discord_user_ids_for_forum_usernames,
     ensure_member_links_schema,
@@ -19,6 +21,10 @@ from app.member_links import (
     link_member,
     list_member_links,
     normalize_forum_username,
+    pending_links,
+    reject_link,
+    request_link,
+    suggest_links,
     unlink_member,
 )
 
@@ -183,3 +189,164 @@ def test_schema_is_idempotent(conn):
 def test_invalid_username_is_rejected_before_touching_the_table(conn):
     with pytest.raises(ValueError):
         link_member(conn, guild_id=GUILD, user_id=USER_A, forum_username="bad name")
+
+
+def test_request_link_waits_for_a_moderator(conn):
+    row = request_link(
+        conn,
+        guild_id=GUILD,
+        user_id=USER_A,
+        forum_username="AdamK",
+        forum_user_id=11919,
+        discord_name="wickedyoda",
+    )
+
+    assert row["status"] == "pending"
+    assert row["reviewed_by"] == ""
+    assert row["reviewed_at"] == ""
+    assert [item["user_id"] for item in pending_links(conn, guild_id=GUILD)] == [USER_A]
+    # A pending claim must not join anything yet.
+    assert discord_user_ids_for_forum_usernames(conn, guild_id=GUILD, usernames=["AdamK"]) == {}
+
+
+def test_approve_link_promotes_it_and_records_who_reviewed(conn):
+    request_link(conn, guild_id=GUILD, user_id=USER_A, forum_username="AdamK")
+
+    row = approve_link(conn, guild_id=GUILD, user_id=USER_A, reviewed_by="mod@example.com")
+
+    assert row["status"] == STATUS_APPROVED
+    assert row["reviewed_by"] == "mod@example.com"
+    assert row["reviewed_at"]
+    assert pending_links(conn, guild_id=GUILD) == []
+    assert discord_user_ids_for_forum_usernames(conn, guild_id=GUILD, usernames=["adamk"]) == {
+        "adamk": USER_A
+    }
+    assert approve_link(conn, guild_id=GUILD, user_id=USER_B, reviewed_by="mod") is None
+
+
+def test_reject_link_frees_the_name_for_a_fresh_claim(conn):
+    request_link(conn, guild_id=GUILD, user_id=USER_A, forum_username="AdamK")
+
+    removed = reject_link(conn, guild_id=GUILD, user_id=USER_A)
+
+    assert removed["forum_username"] == "AdamK"
+    assert get_member_link(conn, guild_id=GUILD, user_id=USER_A) is None
+    # The unique index covers every status, so a rejected row would lock the name out.
+    request_link(conn, guild_id=GUILD, user_id=USER_B, forum_username="AdamK")
+    assert pending_links(conn, guild_id=GUILD)[0]["user_id"] == USER_B
+    assert reject_link(conn, guild_id=GUILD, user_id=USER_A) is None
+
+
+def test_pending_claim_can_be_replaced_by_a_different_username(conn):
+    request_link(conn, guild_id=GUILD, user_id=USER_A, forum_username="OldName")
+    row = request_link(conn, guild_id=GUILD, user_id=USER_A, forum_username="NewName")
+
+    assert row["forum_username"] == "NewName"
+    assert row["status"] == "pending"
+    assert get_link_by_forum_username(conn, guild_id=GUILD, forum_username="OldName") is None
+
+
+def test_list_member_links_filters_by_status(conn):
+    request_link(conn, guild_id=GUILD, user_id=USER_A, forum_username="Alpha")
+    link_member(conn, guild_id=GUILD, user_id=USER_B, forum_username="Beta")
+
+    assert [row["forum_username"] for row in list_member_links(conn, guild_id=GUILD, status="pending")] == [
+        "Alpha"
+    ]
+    assert [row["forum_username"] for row in list_member_links(conn, guild_id=GUILD, status="approved")] == [
+        "Beta"
+    ]
+    assert len(list_member_links(conn, guild_id=GUILD)) == 2
+
+
+def test_schema_migrates_an_older_table_without_demoting_existing_links():
+    legacy = sqlite3.connect(":memory:")
+    legacy.executescript(
+        """
+        CREATE TABLE member_links (
+            guild_id INTEGER NOT NULL,
+            user_id INTEGER NOT NULL,
+            forum_username TEXT NOT NULL,
+            forum_username_lower TEXT NOT NULL,
+            forum_user_id INTEGER,
+            forum_display_name TEXT NOT NULL DEFAULT '',
+            discord_name TEXT NOT NULL DEFAULT '',
+            verified_at TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (guild_id, user_id)
+        );
+        INSERT INTO member_links (guild_id, user_id, forum_username, forum_username_lower,
+            verified_at, created_at, updated_at)
+        VALUES (1, 2, 'AdamK', 'adamk', '2026-12-01T00:00:00+00:00',
+            '2026-12-01T00:00:00+00:00', '2026-12-01T00:00:00+00:00');
+        """
+    )
+
+    ensure_member_links_schema(legacy)
+
+    row = get_member_link(legacy, guild_id=1, user_id=2)
+    assert row["status"] == "approved"
+    assert row["reviewed_by"] == ""
+    assert discord_user_ids_for_forum_usernames(legacy, guild_id=1, usernames=["adamk"]) == {
+        "adamk": 2
+    }
+    legacy.close()
+
+
+@pytest.mark.parametrize(
+    ("discord_name", "forum_name", "exact"),
+    [
+        ("John Smith", "john_smith", False),
+        ("AdamK", "AdamK", True),
+        ("will.qiu", "willqiu", False),
+    ],
+)
+def test_suggest_links_matches_names_without_linking(conn, discord_name, forum_name, exact):
+    proposals = suggest_links(
+        [{"user_id": USER_A, "display_name": discord_name}],
+        [{"username": forum_name, "id": 42}],
+    )
+
+    assert proposals == [
+        {
+            "user_id": USER_A,
+            "discord_name": discord_name,
+            "forum_username": forum_name,
+            "forum_user_id": 42,
+            "exact": exact,
+        }
+    ]
+    assert pending_links(conn, guild_id=GUILD) == []
+
+
+def test_suggest_links_skips_linked_and_unmatched_members():
+    proposals = suggest_links(
+        [
+            {"user_id": USER_A, "display_name": "AdamK"},
+            {"user_id": USER_B, "display_name": "Nobody"},
+            {"user_id": 5, "display_name": "Taken"},
+        ],
+        [{"username": "AdamK"}, {"username": "taken"}],
+        linked_user_ids=[USER_A],
+    )
+
+    # AdamK is already linked, Nobody has no forum counterpart, Taken still matches.
+    assert [item["forum_username"] for item in proposals] == ["taken"]
+    # ...and the same forum name is not proposed twice.
+    twice = suggest_links(
+        [{"user_id": USER_A, "display_name": "AdamK"}, {"user_id": USER_B, "display_name": "adamk"}],
+        [{"username": "AdamK"}],
+    )
+    assert len(twice) == 1
+
+
+def test_suggest_links_caps_and_tolerates_junk_rows():
+    members = [{"user_id": "not-a-number", "display_name": "AdamK"}] + [
+        {"user_id": 100 + index, "display_name": f"User{index}"} for index in range(5)
+    ]
+    accounts = [{"username": "AdamK"}] + [{"username": f"User{index}"} for index in range(5)]
+
+    proposals = suggest_links(members, accounts, limit=2)
+
+    assert len(proposals) == 2

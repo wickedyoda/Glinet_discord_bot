@@ -70,6 +70,18 @@ The bot integrates with GL.iNet Discourse forums (e.g., `https://forum.gl-inet.c
 - `/view_topic` — view a specific topic
 - `/register forum_username:<name>` — link your Discord account to your forum account, so Discord messages and forum posts are counted against one member. The account must exist on the forum **and** carry the caller's Discord ID in its About Me field, which only the account's owner can edit; one forum account per member, and one member per forum account, enforced by the database.
 - `/unregister` — remove that link (the counts themselves are kept)
+- `/link pending`, `/link approve`, `/link reject` — moderator review of the requests above
+- `/link map member forum_username` — staff mapping for pairs whose names differ, e.g. a Discord handle against a forum name
+- `/link suggest` — propose pairs where the two names match, so the queue is not the only route
+
+Bulk mapping for the first pass (existing staff and regulars):
+
+```
+python scripts/member_links_bulk.py --csv links.csv --guild-id <server id>            # dry run
+python scripts/member_links_bulk.py --csv links.csv --guild-id <server id> --apply    # write
+```
+
+The CSV is `discord_id,forum_username`, header optional. Each account is looked up on the forum unless `--no-verify` is given; conflicts and bad rows are reported and skipped, and the exit code is non-zero when any were found.
 
 **Environment variables:**
 - `FORUM_BASE_URL` — Discourse base URL
