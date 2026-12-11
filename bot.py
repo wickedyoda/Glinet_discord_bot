@@ -74,6 +74,7 @@ from app.discourse_announcements import (
 )
 from app.discourse_api import (
     DiscourseApiError,
+    DiscourseNotFoundError,
     DiscourseRateLimitError,
     _raise_for_discourse_status,
     build_discourse_headers,
@@ -83,6 +84,7 @@ from app.discourse_api import (
     fetch_discourse_tag_topics,
     fetch_discourse_tags,
     fetch_discourse_topic,
+    fetch_discourse_user,
     search_discourse_topics,
 )
 from app.discourse_integration import (
@@ -145,6 +147,16 @@ from app.member_activity_backfill import (
 )
 from app.member_activity_backfill import (
     state_key as member_activity_backfill_state_key,
+)
+from app.member_links import (
+    ForumLinkConflict,
+    bio_confirms_discord_id,
+    ensure_member_links_schema,
+    get_link_by_forum_username,
+    get_member_link,
+    link_member,
+    normalize_forum_username,
+    unlink_member,
 )
 from app.moderation_cases import cases_to_csv, query_cases
 from app.moderation_runtime import apply_bad_word_moderation as apply_bad_word_moderation_impl
@@ -2387,6 +2399,7 @@ def ensure_db_schema():
         command_permission_columns = {str(row["name"]) for row in conn.execute("PRAGMA table_info(command_permissions)").fetchall()}
         ensure_role_access_schema_locked(conn)
         ensure_reaction_roles_schema_locked(conn)
+        ensure_member_links_schema(conn)
 
         tag_response_columns = {str(row["name"]) for row in conn.execute("PRAGMA table_info(tag_responses)").fetchall()}
         if "guild_id" not in tag_response_columns:
@@ -15808,6 +15821,193 @@ async def forum_search(interaction: discord.Interaction, query: str, limit: int 
         await interaction.response.send_message(
             "An error occurred while searching the forum.", ephemeral=True
         )
+
+
+@tree.command(
+    name="register",
+    description="Link your Discord and forum accounts (put your Discord ID in your forum About Me first)",
+)
+@app_commands.describe(forum_username="Your forum username (from forum.gl-inet.com/u/<name>)")
+@app_commands.checks.cooldown(1, 10.0)
+async def register_member(interaction: discord.Interaction, forum_username: str):
+    """Claim a forum account so forum and Discord activity count as one member."""
+    if not await ensure_interaction_command_access(interaction, "register"):
+        return
+
+    if interaction.guild is None:
+        await interaction.response.send_message(
+            "Run this inside the server, not in a direct message.", ephemeral=True
+        )
+        return
+
+    username = normalize_forum_username(forum_username)
+    if not username:
+        await interaction.response.send_message(
+            "That is not a forum username. Use the name from your profile URL — "
+            "`forum.gl-inet.com/u/YourName` — without the `@`.",
+            ephemeral=True,
+        )
+        return
+
+    guild_id = interaction.guild.id
+    forum_settings = resolve_discourse_forum_settings(guild_id)
+    if not forum_settings.get("enabled"):
+        await interaction.response.send_message(
+            "Forum linking is not configured on this server.", ephemeral=True
+        )
+        return
+
+    with with_db() as conn:
+        existing = get_member_link(conn, guild_id=guild_id, user_id=interaction.user.id)
+        owner = get_link_by_forum_username(conn, guild_id=guild_id, forum_username=username)
+
+    if owner is not None and int(owner["user_id"]) != int(interaction.user.id):
+        await interaction.response.send_message(
+            f"The forum account **{username}** is already linked to another member. "
+            "If that account is yours, ask an administrator to clear the old link.",
+            ephemeral=True,
+        )
+        return
+
+    # The HTTP lookup can take a second or two; defer so Discord does not time the reply out.
+    await interaction.response.defer(ephemeral=True)
+    try:
+        profile = await asyncio.to_thread(
+            fetch_discourse_user,
+            base_url=forum_settings["base_url"],
+            username=username,
+            timeout_seconds=int(forum_settings.get("timeout_seconds") or FORUM_REQUEST_TIMEOUT_SECONDS),
+            user_agent=DISCOURSE_USER_AGENT,
+            api_key=forum_settings.get("api_key") or "",
+            api_username=forum_settings.get("api_username") or "",
+        )
+    except DiscourseNotFoundError:
+        await send_safe_interaction_message(
+            interaction,
+            f"No forum account named **{username}** exists. Check the spelling on "
+            "forum.gl-inet.com and try again.",
+            ephemeral=True,
+        )
+        return
+    except DiscourseRateLimitError:
+        await send_safe_interaction_message(
+            interaction,
+            "The forum is rate-limiting lookups right now. Try again in a minute.",
+            ephemeral=True,
+        )
+        return
+    except Exception:
+        logger.exception("Forum account lookup failed for %s", username)
+        await send_safe_interaction_message(
+            interaction,
+            "I could not reach the forum to verify that account. Try again later.",
+            ephemeral=True,
+        )
+        return
+
+    canonical = profile["username"]
+    if not bio_confirms_discord_id(profile.get("bio_raw"), interaction.user.id):
+        await send_safe_interaction_message(
+            interaction,
+            f"**{canonical}** exists, but I cannot yet prove it is yours.\n\n"
+            "Open your forum profile — "
+            f"<{forum_settings['base_url'].rstrip('/')}/u/{canonical}/preferences/profile> — "
+            f"put your Discord ID `{interaction.user.id}` anywhere in **About Me**, save, "
+            "then run `/register` again. You can remove it once the link is made.\n\n"
+            "Only that account's owner can edit its profile, which is why it counts as proof.",
+            ephemeral=True,
+        )
+        return
+
+    try:
+        with with_db(commit=True) as conn:
+            link_member(
+                conn,
+                guild_id=guild_id,
+                user_id=interaction.user.id,
+                forum_username=canonical,
+                forum_user_id=profile.get("id"),
+                forum_display_name=profile.get("name") or "",
+                discord_name=str(interaction.user),
+            )
+    except ForumLinkConflict as exc:
+        await send_safe_interaction_message(
+            interaction,
+            f"The forum account **{exc.forum_username}** was claimed by another member "
+            "while I was verifying it. Nothing has been changed.",
+            ephemeral=True,
+        )
+        return
+
+    logger.info(
+        "Member link created: discord=%s guild=%s forum=%s (previous=%s)",
+        interaction.user.id,
+        guild_id,
+        canonical,
+        (existing or {}).get("forum_username") or "none",
+    )
+
+    detail = " · ".join(
+        part
+        for part in (
+            f"forum ID {profile['id']}" if profile.get("id") else "",
+            f"joined {profile['created_at'][:10]}" if profile.get("created_at") else "",
+            profile.get("title") or "",
+        )
+        if part
+    )
+    changed = ""
+    if existing and str(existing.get("forum_username_lower") or "") != canonical.lower():
+        changed = f"\n\nThis replaces your previous link to **{existing['forum_username']}**."
+    await send_safe_interaction_message(
+        interaction,
+        f"✅ Verified and linked. Your Discord account is now associated with forum account "
+        f"**{canonical}**" + (f" ({detail})" if detail else "") + ".\n\n"
+        "Forum posts and Discord messages will be counted against one member. "
+        "Use `/unregister` to remove the link." + changed,
+        ephemeral=True,
+    )
+
+
+@tree.command(
+    name="unregister",
+    description="Remove the link between your Discord account and your forum account",
+)
+@app_commands.checks.cooldown(1, 10.0)
+async def unregister_member(interaction: discord.Interaction):
+    """Remove this member's forum link; the counts themselves are kept."""
+    if not await ensure_interaction_command_access(interaction, "unregister"):
+        return
+
+    if interaction.guild is None:
+        await interaction.response.send_message(
+            "Run this inside the server, not in a direct message.", ephemeral=True
+        )
+        return
+
+    guild_id = interaction.guild.id
+    with with_db(commit=True) as conn:
+        existing = get_member_link(conn, guild_id=guild_id, user_id=interaction.user.id)
+        removed = unlink_member(conn, guild_id=guild_id, user_id=interaction.user.id)
+
+    if not removed:
+        await interaction.response.send_message(
+            "There is no forum account linked to you.", ephemeral=True
+        )
+        return
+
+    logger.info(
+        "Member link removed: discord=%s guild=%s forum=%s",
+        interaction.user.id,
+        guild_id,
+        (existing or {}).get("forum_username") or "?",
+    )
+    await interaction.response.send_message(
+        f"Removed the link to forum account **{(existing or {}).get('forum_username') or 'unknown'}**. "
+        "Your message counts are unchanged.",
+        ephemeral=True,
+    )
+
 
 @tree.command(
     name="submitrole",

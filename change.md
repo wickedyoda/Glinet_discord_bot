@@ -2,6 +2,46 @@
 
 All notable changes to this project are documented in this file.
 
+## [2026-12-11] - Member Links (Discord ↔ Forum)
+
+### Added
+- `/register forum_username:<name>` associates a Discord member with their GL.iNet
+  forum account, so the two activity records can be read as one member instead of two.
+  The username is looked up on the forum (`GET /u/<name>.json`) before anything is
+  written; a misspelling or a missing account is reported instead of stored.
+- Ownership proof, because existence is not ownership: the caller's Discord ID must
+  appear in the forum profile's About Me (`bio_raw`), the one field only that account's
+  owner can edit. Without it `/register` explains what to add and writes nothing.
+  Matching is an exact digit-string test, so two unrelated numbers cannot be stitched
+  into an ID.
+- `/unregister` removes the link. Counts already recorded are left alone — the link is
+  an association, not a data source.
+- `app/member_links.py` and the `member_links` table (created by `ensure_db_schema`).
+  Two constraints are enforced in SQLite rather than trusted to callers: one forum
+  account per member (primary key on `guild_id, user_id`) and one member per forum
+  account (`UNIQUE` on `guild_id, forum_username_lower`, so `AdamK` and `adamk` collide).
+  `discord_user_ids_for_forum_usernames()` is the join used to fold `discourse_posts`
+  (keyed by username) onto `member_activity` (keyed by user ID).
+- `fetch_discourse_user()` in `app/discourse_api.py`, plus `DiscourseNotFoundError`, a
+  `DiscourseApiError` subclass so existing `except DiscourseApiError` callers keep working.
+- `register` and `unregister` in the command-permission catalogue (public by default,
+  overridable per guild like any other command).
+
+### Verified
+- `tests/test_member_links.py` (24) and `tests/test_discourse_user_lookup.py` (10):
+  full suite 892 passed; `ruff check .` clean.
+- Schema applied to a copy of the production database (45 MB, 45 tables): table and
+  indexes created without touching existing data; a test link joined `charles2`
+  (1,381 forum posts) to the maintainer's Discord account (11,902 messages).
+- Live lookup against forum.gl-inet.com returned `AdamK` (id 11919, GL.iNet Staff) and
+  `DiscourseNotFoundError` for a non-existent name.
+
+### Limits
+- A member who removes their Discord ID from the forum bio later keeps the link; the
+  check runs at registration, not on every read. Re-running `/register` re-verifies.
+- Staff who never edit their bio cannot use `/register` until they add the ID. That is
+  the intended cost of proof rather than a defect to work around.
+
 ## [2026-12-10] - Build Context Hardening
 
 ### Fixed
