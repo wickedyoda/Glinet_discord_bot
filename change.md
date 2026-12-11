@@ -14,6 +14,17 @@ All notable changes to this project are documented in this file.
   owner can edit. Without it `/register` explains what to add and writes nothing.
   Matching is an exact digit-string test, so two unrelated numbers cannot be stitched
   into an ID.
+- Two-step approval. `/register` stores the proven claim as `pending`, and it joins
+  nothing until a moderator approves it. `member_links.status` is constrained to
+  `pending`/`approved`; `pending` rows are deliberately excluded from
+  `discord_user_ids_for_forum_usernames()`, so a wrong claim cannot contaminate a
+  member's counts while it waits.
+- Moderator commands, public in the catalogue but defaulting to moderator roles:
+  `/link pending` (queue), `/link approve`, `/link reject`, `/link map` (staff voucher
+  for pairs whose names differ), `/link suggest` (name matches proposed, never applied).
+- `scripts/member_links_bulk.py` — the first-pass import for existing staff and
+  regulars: `--csv discord_id,forum_username`, dry run by default, `--apply` to write,
+  per-row forum verification, conflicts and bad lines reported without stopping the run.
 - `/unregister` removes the link. Counts already recorded are left alone — the link is
   an association, not a data source.
 - `app/member_links.py` and the `member_links` table (created by `ensure_db_schema`).
@@ -28,13 +39,20 @@ All notable changes to this project are documented in this file.
   overridable per guild like any other command).
 
 ### Verified
-- `tests/test_member_links.py` (24) and `tests/test_discourse_user_lookup.py` (10):
-  full suite 892 passed; `ruff check .` clean.
-- Schema applied to a copy of the production database (45 MB, 45 tables): table and
+- `tests/test_member_links.py` (52) and `tests/test_discourse_user_lookup.py` (10):
+  full suite 903 passed; `ruff check .` and bandit clean.
+- Schema applied to a copy of the production database (43 MB, 45 tables): table and
   indexes created without touching existing data; a test link joined `charles2`
   (1,381 forum posts) to the maintainer's Discord account (11,902 messages).
+- Migration test: an older `member_links` table gains `status`/`reviewed_by`/
+  `reviewed_at` in place, and pre-existing rows stay `approved` so no working join is
+  demoted on upgrade.
 - Live lookup against forum.gl-inet.com returned `AdamK` (id 11919, GL.iNet Staff) and
   `DiscourseNotFoundError` for a non-existent name.
+- Bulk script run against a scratch database: dry run predicted a case-insensitive
+  duplicate (`AdamK` then `adamk`) as a conflict, rejected `Wrong Name` as not a
+  username, and `--apply` wrote only the valid row; against the live forum it resolved
+  `AdamK` and `wickedyoda` and reported a 404 for a bogus name.
 
 ### Limits
 - A member who removes their Discord ID from the forum bio later keeps the link; the
