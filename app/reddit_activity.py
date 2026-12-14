@@ -76,10 +76,11 @@ THREAD_CSV_COLUMNS = (
     "title",
     "thread_author",
     "created_utc",
+    "permalink",
     "answered_by",
     "first_reply_utc",
     "response_minutes",
-    "replies",
+    "tracked_replies",
 )
 
 
@@ -186,7 +187,12 @@ def _request_json(path: str, params: dict, *, sleep=time.sleep) -> list[dict]:
 
 
 def _search_pages(path: str, params: dict, *, sleep=time.sleep) -> list[dict]:
-    """Walk an ascending search with ``after`` until the archive runs dry."""
+    """Walk an ascending search with ``after`` until the archive runs dry.
+
+    A query that hits the page ceiling raises instead of returning a silently
+    truncated list: a count that stops at 2000 rows with no warning is worse
+    than an error naming the window to narrow.
+    """
     collected: list[dict] = []
     seen_ids: set[str] = set()
     cursor = params.get("after")
@@ -196,7 +202,7 @@ def _search_pages(path: str, params: dict, *, sleep=time.sleep) -> list[dict]:
             page_params["after"] = cursor
         rows = _request_json(path, page_params, sleep=sleep)
         if not rows:
-            break
+            return collected
         added = 0
         for row in rows:
             row_id = str(row.get("id") or "")
@@ -207,11 +213,18 @@ def _search_pages(path: str, params: dict, *, sleep=time.sleep) -> list[dict]:
             collected.append(row)
             added += 1
         if added == 0 or len(rows) < int(params.get("limit", PAGE_LIMIT)):
-            break
-        cursor = max(int(row.get("created_utc") or 0) for row in rows) + 1
+            return collected
+        # `after` is exclusive: after=T returns created_utc > T. Advancing by one
+        # would drop every row in the next second, so the cursor is the last
+        # timestamp itself. (Rows sharing the boundary second can still be split
+        # across a page; with subreddit traffic of a few comments a minute that
+        # is a rounding error, not a lost thread.)
+        cursor = max(int(row.get("created_utc") or 0) for row in rows)
         if page < MAX_PAGES_PER_QUERY - 1:
             sleep(REQUEST_PACE_SECONDS)
-    return collected
+    raise RedditActivityError(
+        f"{path}: more than {MAX_PAGES_PER_QUERY * PAGE_LIMIT} rows in the window; narrow the date range"
+    )
 
 
 def _normalize_comment(raw: dict) -> dict:
@@ -410,10 +423,10 @@ def build_report(
                     "answered_by": name,
                     "first_reply_utc": comment["created_utc"],
                     "response_minutes": 0,
-                    "replies": 0,
+                    "tracked_replies": 0,
                 },
             )
-            entry["replies"] += 1
+            entry["tracked_replies"] += 1
             if comment["created_utc"] < entry["first_reply_utc"]:
                 entry["first_reply_utc"] = comment["created_utc"]
                 entry["answered_by"] = name
@@ -437,10 +450,11 @@ def build_report(
                 "title": entry["title"],
                 "thread_author": entry["thread_author"],
                 "created_utc": _utc_iso(created) if created else "",
+                "permalink": entry["permalink"],
                 "answered_by": entry["answered_by"],
                 "first_reply_utc": _utc_iso(entry["first_reply_utc"]),
                 "response_minutes": entry["response_minutes"],
-                "replies": entry["replies"],
+                "tracked_replies": entry["tracked_replies"],
             }
         )
     thread_rows.sort(key=lambda row: (row["response_minutes"] is None, row["response_minutes"] or 0))
@@ -497,10 +511,11 @@ def build_threads_csv(payload: dict) -> bytes:
                 str(thread.get("title", "")),
                 str(thread.get("thread_author", "")),
                 str(thread.get("created_utc", "")),
+                str(thread.get("permalink", "")),
                 str(thread.get("answered_by", "")),
                 str(thread.get("first_reply_utc", "")),
                 str(int(minutes)) if minutes is not None else "",
-                str(int(thread.get("replies", 0))),
+                str(int(thread.get("tracked_replies", 0))),
             ]
         )
     return build_csv_bytes(list(THREAD_CSV_COLUMNS), rows)

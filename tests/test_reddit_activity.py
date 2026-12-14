@@ -80,8 +80,24 @@ def test_comments_are_paged_with_an_after_cursor():
     assert len(comments) == reddit_activity.PAGE_LIMIT + 1
     assert len(calls) == 2
     assert calls[0]["after"] == 900
-    assert calls[1]["after"] == 1000 + reddit_activity.PAGE_LIMIT - 1 + 1
+    assert calls[1]["after"] == 1000 + reddit_activity.PAGE_LIMIT - 1
     assert comments[0]["is_top_level"] is True
+
+
+def test_hitting_the_page_ceiling_raises_instead_of_truncating(monkeypatch):
+    monkeypatch.setattr(reddit_activity, "MAX_PAGES_PER_QUERY", 2)
+    counter = {"n": 0}
+
+    def fake_get(url, **kwargs):
+        start = counter["n"] * 1000
+        counter["n"] += 1
+        rows = [_comment_row(f"c{start + i}", 1000 + start + i) for i in range(reddit_activity.PAGE_LIMIT)]
+        return _response(200, {"data": rows})
+
+    with patch.object(reddit_activity.requests, "get", side_effect=fake_get):
+        with pytest.raises(RedditActivityError):
+            reddit_activity.fetch_user_comments("Alice", "GlInet", since_utc=900, until_utc=999999, sleep=lambda _s: None)
+    assert counter["n"] == 2
 
 
 def test_throttle_answer_is_retried_not_reported_as_empty():
@@ -136,7 +152,7 @@ def test_report_counts_direct_replies_and_response_minutes(monkeypatch):
     assert payload["totals"]["threads_engaged"] == 2
     assert [row["thread_id"] for row in payload["threads"]] == ["t1", "t2"]
     assert payload["threads"][0]["response_minutes"] == 10
-    assert payload["threads"][0]["replies"] == 2
+    assert payload["threads"][0]["tracked_replies"] == 2
     assert payload["threads"][1]["response_minutes"] == 16
 
 
@@ -165,10 +181,11 @@ def test_threads_csv_is_ordered_by_response_time(monkeypatch):
         "title",
         "thread_author",
         "created_utc",
+        "permalink",
         "answered_by",
         "first_reply_utc",
         "response_minutes",
-        "replies",
+        "tracked_replies",
     ]
     assert lines[1].split(",")[0] == "t1"
     assert lines[2].split(",")[0] == "t2"
@@ -184,7 +201,7 @@ def test_missing_thread_metadata_leaves_response_time_blank(monkeypatch):
     assert payload["totals"]["threads_missing_metadata"] == 1
     assert payload["totals"]["median_response_minutes"] == 0
     line = build_threads_csv(payload).decode("utf-8").splitlines()[1]
-    assert line.split(",")[6] == ""
+    assert line.split(",")[7] == ""
 
 
 def test_a_refused_batch_falls_back_to_single_id_lookups():

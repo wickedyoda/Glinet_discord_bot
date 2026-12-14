@@ -84,10 +84,24 @@ All notable changes to this project are documented in this file.
   backoff (5 attempts, 10s steps) and an exhausted budget exits 1. Throttling is
   never reported as "no activity".
 - No credentials, no OAuth, no writes to Reddit.
+- `after` is exclusive (confirmed against the archive: `after=T` returned a
+  comment at a later timestamp), so the paging cursor is the last timestamp
+  itself, not `last + 1` — adding one would drop every row in the next second.
+  A query that reaches the 20-page ceiling raises rather than returning a
+  silently truncated list.
+- Per-thread CSV column `tracked_replies` is named for what it counts (comments
+  by tracked accounts, not the thread total), and each thread row carries its
+  `permalink`.
 
 ### Verified
-- `pytest tests/test_reddit_activity.py`: 9 passed; full suite 858 passed;
+- `pytest tests/test_reddit_activity.py`: 10 passed; full suite 858 passed;
   `ruff check .`: clean; `bandit` (medium/medium) on the new files: no findings.
+- Security review (2026-12-14): `pip-audit -r requirements.txt -r
+  requirements-dev.txt` clean; gitleaks clean; Dependabot open alerts 0; open
+  code-scanning alerts 4, all on `main` and none in this branch (Semgrep
+  insufficient-RSA-key-size on `web_admin.py:1849` pre-existing self-signed cert
+  helper at 2048 bits, plus Scorecard CIIBestPractices/CodeReview/
+  BranchProtection).
 - Live against Arctic Shift: `--users WillQiu --days 14` returned 3 comments,
   3 threads engaged, median response 190 min (range 123–894 min).
 - Live 8-account run, `--days 7`, 5m27s (the archive throttles): 9 comments,
