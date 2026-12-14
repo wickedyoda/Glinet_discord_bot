@@ -61,6 +61,39 @@ All notable changes to this project are documented in this file.
 - The previous single-message field is labelled **Welcome Channel Message
   (Fallback)**; existing values continue to work unchanged.
 
+## [2026-12-14] - Reddit Activity Report
+
+### Added
+- `app/reddit_activity.py` — reads the public Arctic Shift archive to report what
+  named Reddit accounts have been doing in a subreddit over a window: comments,
+  threads opened, distinct threads touched, direct replies to a thread (the
+  "responded" count), and how long after the thread was posted the first reply
+  landed. Defaults to r/GlInet and the eight GL.iNet staff accounts the
+  subreddit's AutoModerator recognises.
+- `scripts/reddit_activity.py` — CLI over the module: console table, `--csv`
+  (per-account), `--threads-csv` (per-thread, fastest response first), `--json`,
+  `--users`, `--subreddit`, `--days`. Defaults to `REDDIT_TRACKED_USERS` when set.
+- `tests/test_reddit_activity.py` — paging by `after` cursor, throttle retry,
+  exhausted-retry error, report totals and CSV shapes.
+
+### Notes
+- Reddit's own endpoints refuse this host (HTTP 403 by IP), so the report reads
+  Arctic Shift (`arctic-shift.photon-reddit.com`) with a browser User-Agent. The
+  archive answers an overloaded query with HTTP 422 `Timeout. Maybe slow down a
+  bit`, and a dropped response carries `data: null`; both are retried with
+  backoff (5 attempts, 10s steps) and an exhausted budget exits 1. Throttling is
+  never reported as "no activity".
+- No credentials, no OAuth, no writes to Reddit.
+
+### Verified
+- `pytest tests/test_reddit_activity.py`: 9 passed; full suite 858 passed;
+  `ruff check .`: clean; `bandit` (medium/medium) on the new files: no findings.
+- Live against Arctic Shift: `--users WillQiu --days 14` returned 3 comments,
+  3 threads engaged, median response 190 min (range 123–894 min).
+- Live 8-account run, `--days 7`, 5m27s (the archive throttles): 9 comments,
+  0 threads opened, 8 threads engaged, median response 1159 min; WillQiu 3,
+  SpecialistForever275 5, ThaliaTan 1, the other five accounts 0. Both CSV files
+  written (8 rows each).
 ## [2026-12-11] - Forum Area and Forum Activity Export
 
 ### Added
