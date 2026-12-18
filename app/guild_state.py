@@ -107,6 +107,7 @@ class GuildStateManager:
             "welcome_channel_image_enabled": 0,
             "welcome_dm_image_enabled": 0,
             "welcome_channel_message": "",
+            "welcome_channel_messages": "",
             "welcome_dm_message": "",
             "welcome_image_filename": "",
             "welcome_image_media_type": "",
@@ -185,6 +186,7 @@ class GuildStateManager:
                     "welcome_channel_image_enabled",
                     "welcome_dm_image_enabled",
                     "welcome_channel_message",
+                    "welcome_channel_messages",
                     "welcome_dm_message",
                     "welcome_image_filename",
                     "welcome_image_media_type",
@@ -248,6 +250,9 @@ class GuildStateManager:
                     "welcome_channel_image_enabled": 1 if int(row["welcome_channel_image_enabled"] or 0) > 0 else 0,
                     "welcome_dm_image_enabled": 1 if int(row["welcome_dm_image_enabled"] or 0) > 0 else 0,
                     "welcome_channel_message": str(row["welcome_channel_message"] or ""),
+                    "welcome_channel_messages": str(row["welcome_channel_messages"] or "")
+                    if "welcome_channel_messages" in available_columns
+                    else "",
                     "welcome_dm_message": str(row["welcome_dm_message"] or ""),
                     "welcome_image_filename": str(row["welcome_image_filename"] or ""),
                     "welcome_image_media_type": str(row["welcome_image_media_type"] or ""),
@@ -372,6 +377,9 @@ class GuildStateManager:
         merged["welcome_channel_message"] = str(
             source.get("welcome_channel_message", current.get("welcome_channel_message", ""))
         ).strip()
+        merged["welcome_channel_messages"] = str(
+            source.get("welcome_channel_messages", current.get("welcome_channel_messages", ""))
+        ).strip()
         merged["welcome_dm_message"] = str(source.get("welcome_dm_message", current.get("welcome_dm_message", ""))).strip()
         if str(source.get("welcome_image_remove", "")).strip().lower() in {"1", "true", "yes", "on"}:
             merged["welcome_image_filename"] = ""
@@ -435,6 +443,7 @@ class GuildStateManager:
                     "welcome_channel_image_enabled",
                     "welcome_dm_image_enabled",
                     "welcome_channel_message",
+                    "welcome_channel_messages",
                     "welcome_dm_message",
                     "welcome_image_filename",
                     "welcome_image_media_type",
@@ -487,6 +496,7 @@ class GuildStateManager:
                 "welcome_channel_image_enabled": merged["welcome_channel_image_enabled"],
                 "welcome_dm_image_enabled": merged["welcome_dm_image_enabled"],
                 "welcome_channel_message": merged["welcome_channel_message"],
+                "welcome_channel_messages": merged["welcome_channel_messages"],
                 "welcome_dm_message": merged["welcome_dm_message"],
                 "welcome_image_filename": merged["welcome_image_filename"],
                 "welcome_image_media_type": merged["welcome_image_media_type"],

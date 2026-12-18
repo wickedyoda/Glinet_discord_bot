@@ -10,6 +10,7 @@ from app.image_metadata import (
     WELCOME_IMAGE_MIN_WIDTH,
     detect_image_metadata,
 )
+from app.welcome_messages import DEFAULT_WELCOME_CHANNEL_MESSAGES
 
 
 def format_byte_size(value: int | str | None) -> str:
@@ -75,6 +76,7 @@ def process_guild_settings_submission(
         "welcome_channel_image_enabled": form.get("welcome_channel_image_enabled", ""),
         "welcome_dm_image_enabled": form.get("welcome_dm_image_enabled", ""),
         "welcome_channel_message": form.get("welcome_channel_message", ""),
+        "welcome_channel_messages": form.get("welcome_channel_messages", ""),
         "welcome_dm_message": form.get("welcome_dm_message", ""),
         "welcome_image_remove": form.get("welcome_image_remove", ""),
     }
@@ -213,6 +215,20 @@ def render_guild_settings_body(
     welcome_channel_image_enabled = 1 if int(current_settings.get("welcome_channel_image_enabled") or 0) > 0 else 0
     welcome_dm_image_enabled = 1 if int(current_settings.get("welcome_dm_image_enabled") or 0) > 0 else 0
     welcome_channel_message = str(current_settings.get("welcome_channel_message") or "")
+    welcome_channel_messages = str(current_settings.get("welcome_channel_messages") or "")
+    welcome_channel_rotation_count = len(
+        [line for line in welcome_channel_messages.splitlines() if line.strip()]
+    )
+    if welcome_channel_rotation_count > 0:
+        welcome_channel_rotation_effective = (
+            f"{welcome_channel_rotation_count} message(s) — shuffled rotation, one per join"
+        )
+    elif welcome_channel_message.strip():
+        welcome_channel_rotation_effective = "Using the single fallback message below"
+    else:
+        welcome_channel_rotation_effective = (
+            f"Built-in rotation ({len(DEFAULT_WELCOME_CHANNEL_MESSAGES)} messages)"
+        )
     welcome_dm_message = str(current_settings.get("welcome_dm_message") or "")
     welcome_image_filename = str(current_settings.get("welcome_image_filename") or "")
     welcome_image_media_type = str(effective_settings.get("welcome_image_media_type") or current_settings.get("welcome_image_media_type") or "")
@@ -380,7 +396,14 @@ def render_guild_settings_body(
                 """,
         f"""
                 <tr>
-                  <td><strong>Welcome Channel Message</strong><div class="muted mono">welcome_channel_message</div></td>
+                  <td><strong>Welcome Channel Messages (Rotation)</strong><div class="muted mono">welcome_channel_messages</div></td>
+                  <td><textarea name="welcome_channel_messages" rows="8" placeholder="One welcome message per line. Each join gets the next message from a shuffled rotation.">{escape(welcome_channel_messages)}</textarea></td>
+                  <td class="muted">{escape(welcome_channel_rotation_effective)}</td>
+                </tr>
+                """,
+        f"""
+                <tr>
+                  <td><strong>Welcome Channel Message (Fallback)</strong><div class="muted mono">welcome_channel_message</div></td>
                   <td><textarea name="welcome_channel_message" rows="4" placeholder="Welcome to {{guild_name}}, {{member_mention}}.">{escape(welcome_channel_message)}</textarea></td>
                   <td class="muted">{escape(str(effective_settings.get("welcome_channel_message") or "")) or "Default welcome channel message"}</td>
                 </tr>
@@ -445,7 +468,7 @@ def render_guild_settings_body(
           <form method="post" enctype="multipart/form-data">
             {build_section("Channel Routing And Access", "Use this section for guild-specific channels and the optional self-assign role. Blank channel fields keep the global default from /admin/settings. Moderation controls now live on /admin/moderation.", routing_rows)}
             {build_section("Monitor Overrides", "These toggles only affect this guild. Leave Override global setting unchecked to inherit the global default.", monitor_rows)}
-            {build_section("Welcome Messages", "Configure the public join message and optional DM. Blank message fields use the built-in defaults.", welcome_message_rows)}
+            {build_section("Welcome Messages", "Configure the public join messages and optional DM. List one welcome message per line under Welcome Channel Messages; each join gets the next message from a shuffled rotation that uses every message once before reshuffling. If the rotation list is empty, the single fallback message is used; if both are empty, the built-in message series rotates.", welcome_message_rows)}
             {build_section("Welcome Images", "Upload one reusable welcome image for this guild and decide whether it is attached in the channel post, the DM, or both.", welcome_image_rows)}
             <div style="margin-top:14px;">
               <button class="btn" type="submit">Save Guild Settings</button>
