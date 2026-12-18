@@ -14,27 +14,28 @@ DEFAULT_WELCOME_DM_MESSAGE = "Welcome to {guild_name}, {member_name}. We're glad
 # Built-in rotation used when a guild has not configured its own channel welcome messages.
 # Every entry must only use the placeholders documented in the guild settings page.
 DEFAULT_WELCOME_CHANNEL_MESSAGES: tuple[str, ...] = (
-    "Welcome to {guild_name}, {member_mention}! Grab a drink from the fridge and have a seat — the show is about to start.",
-    "Welcome aboard, {member_mention}! May your packets be plentiful and your ping be low.",
     "Signal acquired: {member_mention} just joined {guild_name}. Welcome!",
-    "Hey {member_mention} — welcome to {guild_name}! Your signal is strong and the community is stronger. 📶",
+    "Consider this your DHCP lease on {guild_name}, {member_mention} — reserved indefinitely. Welcome!",
+    "Welcome to {guild_name}, {member_mention}! Fast connections, fresh firmware, friendly people — you'll fit right in.",
+    "Welcome, {member_mention}! May your uptime be long and your firmware be fresh.",
     "Fresh off the WAN and into {guild_name}: welcome, {member_mention}!",
+    "Glad you found us, {member_mention}! There's always a spare port and a seat here in {guild_name}.",
+    "New member unlocked: {member_mention}. Welcome to {guild_name}!",
+    "New arrival detected in {guild_name}: {member_mention}. Welcome aboard!",
+    "Hey {member_mention}, welcome to {guild_name}! Take a look around — there's a thread for every question and a router for every shelf.",
+    "{member_mention} has entered the network. Welcome to {guild_name}!",
+    "Welcome to {guild_name}, {member_mention}! Good to have you here — let's get you connected.",
+    "Welcome to {guild_name}, {member_mention}! Every great network starts with one more connection.",
+    "Welcome aboard, {member_mention}! May your packets be plentiful and your ping be low.",
+    "Welcome, {member_mention}! {guild_name} just got a little brighter — and our mesh a little stronger.",
+    "Welcome to the community, {member_mention}! You're member #{member_count} and officially on the LAN.",
+    "Hey {member_mention} — welcome to {guild_name}! Your signal is strong and the community is stronger. 📶",
+    "Welcome to {guild_name}, {member_mention}! Grab a drink from the fridge and have a seat — the show is about to start.",
     "Welcome, {member_mention}! Pull up a chair, plug in a router, and make yourself at home in {guild_name}.",
     "A new face in {guild_name}! Welcome, {member_mention} — glad to have you on the mesh.",
-    "Welcome to {guild_name}, {member_mention}! Every great network starts with one more connection.",
-    "New member unlocked: {member_mention}. Welcome to {guild_name}!",
-    "Welcome, {member_mention}! {guild_name} just got a little brighter — and our mesh a little stronger.",
-    "Glad you found us, {member_mention}! There's always a spare port and a seat here in {guild_name}.",
-    "Welcome to {guild_name}, {member_mention}! Fast connections, fresh firmware, friendly people — you'll fit right in.",
-    "{member_mention} has entered the network. Welcome to {guild_name}!",
-    "Hey {member_mention}, welcome to {guild_name}! Take a look around — there's a thread for every question and a router for every shelf.",
-    "Welcome to the community, {member_mention}! You're member #{member_count} and officially on the LAN.",
-    "Welcome, {member_mention}! May your uptime be long and your firmware be fresh.",
-    "Consider this your DHCP lease on {guild_name}, {member_mention} — reserved indefinitely. Welcome!",
     "Welcome, {member_mention}! The kettle's on, the Wi-Fi's connected, and there's a seat with your name on it.",
-    "New arrival detected in {guild_name}: {member_mention}. Welcome aboard!",
-    "Welcome to {guild_name}, {member_mention}! Good to have you here — let's get you connected.",
 )
+
 
 
 def split_welcome_channel_messages(raw_value) -> list[str]:
