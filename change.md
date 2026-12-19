@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented in this file.
 
+## [2026-12-18] - Member Link Security Fixes
+
+### Security
+- The `/link` moderator commands (`/link pending`, `/link approve`,
+  `/link reject`, `/link map`, `/link suggest`) now default to moderator roles
+  in both command-permission tables. `bot.py` was missing the new keys, so
+  `resolve_command_permission_state()` fell back to public for them.
+- The `/register` ownership proof now requires the Discord ID to be a
+  standalone digit sequence; an ID embedded in a longer number no longer
+  matches.
+- Added the new commands to `bot.py`'s `COMMAND_PERMISSION_METADATA`, so they
+  appear in the web admin Command Permissions page like their peers.
+
 ## [2026-12-18] - Fuzz Workflow on Python 3.12
 
 ### Fixed

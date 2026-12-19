@@ -126,11 +126,12 @@ def bio_confirms_discord_id(bio_raw: str | None, user_id: int) -> bool:
     """True when the forum profile's About Me carries this Discord user ID.
 
     The bio is the only field on a forum account that its owner — and nobody else —
-    can edit, so its presence there is the ownership proof `/register` needs. An exact
-    digit-string match is used rather than scanning all digits in the text: the latter
-    could stitch an ID together out of two unrelated numbers.
+    can edit, so its presence there is the ownership proof `/register` needs. The ID
+    must be a standalone digit sequence: a match inside a longer number is not the
+    member's ID, so both sides are bounded by a non-digit (or the string edge).
     """
-    return str(int(user_id)) in str(bio_raw or "")
+    target = str(int(user_id))
+    return bool(re.search(rf"(?<!\d){re.escape(target)}(?!\d)", str(bio_raw or "")))
 
 
 def normalize_forum_username(raw: str | None) -> str:
