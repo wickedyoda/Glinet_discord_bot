@@ -193,14 +193,15 @@ def ensure_member_links_schema(conn) -> None:
         """
     )
     columns = _table_columns(conn)
-    for name, definition in (
-        ("status", "TEXT NOT NULL DEFAULT 'approved'"),
-        ("reviewed_by", "TEXT NOT NULL DEFAULT ''"),
-        ("reviewed_at", "TEXT NOT NULL DEFAULT ''"),
-    ):
-        if name in columns:
+    migrations = (
+        ("status", "ALTER TABLE member_links ADD COLUMN status TEXT NOT NULL DEFAULT 'approved'"),
+        ("reviewed_by", "ALTER TABLE member_links ADD COLUMN reviewed_by TEXT NOT NULL DEFAULT ''"),
+        ("reviewed_at", "ALTER TABLE member_links ADD COLUMN reviewed_at TEXT NOT NULL DEFAULT ''"),
+    )
+    for column_name, statement in migrations:
+        if column_name in columns:
             continue
-        conn.execute(f"ALTER TABLE member_links ADD COLUMN {name} {definition}")
+        conn.execute(statement)
     # After the ALTERs above: an older table has no `status` column yet, and an index
     # naming it in the same script would fail before the migration ran.
     conn.execute(
