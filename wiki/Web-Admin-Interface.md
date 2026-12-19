@@ -259,7 +259,8 @@ UI forms include show/hide password toggles and validation feedback.
   - beta program notifications enabled/disabled
   - self-assign access role
   - welcome channel
-  - welcome channel message
+  - welcome channel messages (rotation list, one message per line)
+  - welcome channel message (single fallback)
   - welcome DM enable/disable
   - welcome DM message
   - uploaded welcome image
@@ -284,16 +285,18 @@ How to configure welcome automation:
 1. Open `/admin/guild-settings`
 2. Select the target guild
 3. Set `Welcome Channel` if you want a public join post
-4. Enter `Welcome Channel Message`, or leave it blank to use the default
-5. Enable `Send Welcome DM` if you want a DM on join
-6. Enter `Welcome DM Message`, or leave it blank to use the default
-7. Upload a welcome image if desired
-8. Enable image attachment for channel, DM, or both
-9. Save the guild settings
+4. Enter one or more messages in `Welcome Channel Messages (Rotation)`, one per line. Each join posts the next message from a shuffled rotation that uses every message once per cycle.
+5. If the rotation list is empty, the `Welcome Channel Message (Fallback)` field is used as a single message; if both are empty, a built-in series of welcome messages rotates.
+6. Enable `Send Welcome DM` if you want a DM on join
+7. Enter `Welcome DM Message`, or leave it blank to use the default
+8. Upload a welcome image if desired
+9. Enable image attachment for channel, DM, or both
+10. Save the guild settings
 
 Notes:
 
 - If no welcome channel is selected, the bot will not post a public welcome message
+- The welcome rotation is persisted per guild, so a bot restart does not restart the shuffled order; editing the list reshuffles on the next join
 - If the member blocks DMs, the DM send is skipped and the join flow continues normally
 - Supported image formats: `PNG`, `JPG`, `JPEG`, `WEBP`, `GIF`
 - Upload size follows the configured web avatar upload limit (`WEB_AVATAR_MAX_UPLOAD_BYTES`; default `2097152` bytes / `2048 KiB`)

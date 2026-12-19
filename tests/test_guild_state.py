@@ -126,6 +126,7 @@ def test_load_guild_settings_uses_global_fallbacks_for_all_guilds_without_rows()
             welcome_channel_image_enabled INTEGER NOT NULL DEFAULT 0,
             welcome_dm_image_enabled INTEGER NOT NULL DEFAULT 0,
             welcome_channel_message TEXT NOT NULL DEFAULT '',
+            welcome_channel_messages TEXT NOT NULL DEFAULT '',
             welcome_dm_message TEXT NOT NULL DEFAULT '',
             welcome_image_filename TEXT NOT NULL DEFAULT '',
             welcome_image_media_type TEXT NOT NULL DEFAULT '',
@@ -183,6 +184,7 @@ def test_save_and_load_guild_settings_persists_welcome_image():
             welcome_channel_image_enabled INTEGER NOT NULL DEFAULT 0,
             welcome_dm_image_enabled INTEGER NOT NULL DEFAULT 0,
             welcome_channel_message TEXT NOT NULL DEFAULT '',
+            welcome_channel_messages TEXT NOT NULL DEFAULT '',
             welcome_dm_message TEXT NOT NULL DEFAULT '',
             welcome_image_filename TEXT NOT NULL DEFAULT '',
             welcome_image_media_type TEXT NOT NULL DEFAULT '',
@@ -212,6 +214,7 @@ def test_save_and_load_guild_settings_persists_welcome_image():
             "welcome_channel_image_enabled": "1",
             "welcome_dm_image_enabled": "1",
             "welcome_channel_message": "Welcome {member_mention}",
+            "welcome_channel_messages": "Welcome {member_mention}\nGlad you are here, {member_name}",
             "welcome_dm_message": "Hi {member_name}",
             "welcome_image_filename": "welcome.png",
             "welcome_image_media_type": "image/png",
@@ -226,6 +229,7 @@ def test_save_and_load_guild_settings_persists_welcome_image():
     settings = manager.load_guild_settings(123)
 
     assert settings["welcome_channel_id"] == 9999
+    assert settings["welcome_channel_messages"] == "Welcome {member_mention}\nGlad you are here, {member_name}"
     assert settings["welcome_dm_enabled"] == 1
     assert settings["welcome_channel_image_enabled"] == 1
     assert settings["welcome_dm_image_enabled"] == 1
@@ -273,6 +277,7 @@ def test_effective_guild_feature_enabled_uses_override_or_global():
             welcome_channel_image_enabled INTEGER NOT NULL DEFAULT 0,
             welcome_dm_image_enabled INTEGER NOT NULL DEFAULT 0,
             welcome_channel_message TEXT NOT NULL DEFAULT '',
+            welcome_channel_messages TEXT NOT NULL DEFAULT '',
             welcome_dm_message TEXT NOT NULL DEFAULT '',
             welcome_image_filename TEXT NOT NULL DEFAULT '',
             welcome_image_media_type TEXT NOT NULL DEFAULT '',
@@ -333,6 +338,7 @@ def test_save_and_load_guild_settings_persists_discourse_configuration():
             welcome_channel_image_enabled INTEGER NOT NULL DEFAULT 0,
             welcome_dm_image_enabled INTEGER NOT NULL DEFAULT 0,
             welcome_channel_message TEXT NOT NULL DEFAULT '',
+            welcome_channel_messages TEXT NOT NULL DEFAULT '',
             welcome_dm_message TEXT NOT NULL DEFAULT '',
             welcome_image_filename TEXT NOT NULL DEFAULT '',
             welcome_image_media_type TEXT NOT NULL DEFAULT '',

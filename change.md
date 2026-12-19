@@ -2,6 +2,26 @@
 
 All notable changes to this project are documented in this file.
 
+## [2026-12-18] - Rotating Welcome Messages
+
+### Added
+- Guild settings now support a **Welcome Channel Messages (Rotation)** list
+  (`welcome_channel_messages`), one message per line, on `/admin/guild-settings`.
+- Each member join posts the next message from a persisted per-guild shuffled
+  queue (`welcome_channel_rotation_state:<guild_id>` in `kv_store`), so every
+  message is used once per cycle in shuffled order, with no immediate repeat at
+  the cycle boundary. Restarts do not reset the rotation.
+- When the rotation list is empty the existing `welcome_channel_message` stays
+  the single fallback; when both are empty, a built-in series of 20 welcome
+  messages rotates.
+- Welcome placeholders are substituted with literal replacement instead of
+  `str.format`, so braces in admin-authored text no longer discard the
+  configured message in favour of the default.
+
+### Changed
+- The previous single-message field is labelled **Welcome Channel Message
+  (Fallback)**; existing values continue to work unchanged.
+
 ## [2026-12-10] - Build Context Hardening
 
 ### Fixed
