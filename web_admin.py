@@ -70,6 +70,10 @@ from app.web_discourse import (
     render_discourse_body,
 )
 from app.web_discourse_activity import render_discourse_activity_body
+from app.web_discourse_export import (
+    build_discourse_activity_csv,
+    build_discourse_activity_filename,
+)
 from app.web_discourse_query import render_discourse_query_body
 from app.web_discourse_routes import register_discourse_viewer_blueprint
 from app.web_forum_tags import process_forum_tags_submission, render_forum_tags_body
@@ -4469,7 +4473,6 @@ def create_web_app(
             "automod_page",
             "cases_export",
             "members_page",
-            "discourse_page",
             "actions_page",
             "member_activity_page",
             "member_activity_export",
@@ -9867,6 +9870,10 @@ def create_web_app(
               <select id="discourse-activity-days" name="days">{window_options}</select>
             </div>
             <div><button class="btn secondary" type="submit">Apply</button></div>
+            <div>
+              <a class="btn secondary" href="{url_for('discourse_activity_export', days=days)}"
+                 title="One row per staff member for this window">Download Activity Export</a>
+            </div>
           </form>
         </div>
         """
@@ -9877,6 +9884,41 @@ def create_web_app(
             user["email"],
             bool(user.get("is_admin")),
             str(user.get("display_name") or ""),
+        )
+
+    @app.route("/admin/discourse-activity/export", methods=["GET"])
+    @login_required
+    def discourse_activity_export():
+        """The forum activity table as CSV, one row per staff member.
+
+        Writes nothing and takes no parameters beyond the window, so a GET is safe;
+        the area gate (`discourse.read`) is what keeps it to forum-capable accounts.
+        """
+        windows = (30, 90, 180, 365)
+        try:
+            requested_days = int(request.args.get("days", "90"))
+        except (TypeError, ValueError):
+            requested_days = 90
+        days = requested_days if requested_days in windows else 90
+        payload = (
+            on_get_discourse_activity(days=days)
+            if callable(on_get_discourse_activity)
+            else {"ok": False, "error": "Discourse activity callback is not configured."}
+        )
+        if not isinstance(payload, dict) or not payload.get("ok"):
+            flash(
+                str((payload or {}).get("error") or "Failed to export forum activity.")
+                if isinstance(payload, dict)
+                else "Failed to export forum activity.",
+                "error",
+            )
+            return redirect(url_for("discourse_activity_page", days=days))
+        data = build_discourse_activity_csv(payload)
+        return send_file(
+            BytesIO(data),
+            mimetype="text/csv",
+            as_attachment=True,
+            download_name=build_discourse_activity_filename(days),
         )
 
     # Register Discourse Forum Viewer blueprint (extracted to app/web_discourse_routes.py)

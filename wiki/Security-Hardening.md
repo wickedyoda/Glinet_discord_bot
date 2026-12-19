@@ -53,4 +53,5 @@ Current implementation status based on live code review:
 - [x] Same-origin POST checks enabled by default (`WEB_ENFORCE_SAME_ORIGIN_POSTS=true`)
 - [x] Session secure cookies enabled by default (`WEB_SESSION_COOKIE_SECURE=true`; auto-stripped on plain HTTP)
 - [x] Admin roster managed via web users; no public signup or Discord command user creation
+- [x] Forum pages and forum activity export live in a separate `discourse` permission area, Owner-only by default
 - [x] Backups recommended; platform/host encryption is a compensating control for DB-at-rest

@@ -23,9 +23,11 @@ Full edit page for Discourse integration settings. Admins configure:
   - Create Topics
   - Reply To Topics
 
-### `/admin/discourse/viewer` (Read-only for all users)
+### `/admin/discourse/viewer` (Owner-only, read-only)
 
-Read-only forum viewer showing live data from the configured Discourse instance.
+Read-only forum viewer showing live data from the configured Discourse instance. Forum pages, the
+viewer and the forum activity export live in the `discourse` permission area, which only the Owner
+group holds by default.
 
 **Sections:**
 1. **Integration Settings** — displays the current effective configuration (base URL, API username status, profile name, timeout, integration state, enabled features)
@@ -34,7 +36,15 @@ Read-only forum viewer showing live data from the configured Discourse instance.
 4. **Recent Topics** — live list of recent forum topics
 5. **Search** — search box that queries the Discourse forum
 
-> **Access control:** Read-only for all authenticated web users. Only admins can edit settings via `/admin/discourse`.
+> **Access control:** `GL.iNet Read Only`, `GL.iNet RW`, `Guild Admin` and `Read Only` do **not** hold the
+> `discourse` area; only the Owner group (or a custom group explicitly granted `discourse.read`) can reach
+> forum pages. Only admins can edit settings via `/admin/discourse`.
+
+### `/admin/discourse-activity` and `/admin/discourse-activity/export`
+
+Staff activity report (posts, topics, handled threads, mean reply time) for the selected window, with a
+**Download Activity Export** CSV button. Both the page and the export are in the `discourse` area and
+owner-only by default.
 
 ### `/admin/discourse/viewer/api/categories`
 
@@ -55,6 +65,13 @@ Search page — enter a query to search the Discourse forum. Returns matching to
 | `/search_forum` | Search the Discourse forum |
 | `/forum_categories` | Browse forum categories |
 | `/view_topic` | View a specific topic |
+| `/register forum_username:<name>` | Request a link to a forum account after adding your Discord ID to its About Me |
+| `/unregister` | Remove your Discord–forum account link |
+| `/link pending` | Moderator view of pending link requests |
+| `/link approve` | Approve a member's pending forum link |
+| `/link reject` | Decline and delete a pending forum link |
+| `/link map` | Create an approved link for a member by staff decision |
+| `/link suggest` | Propose links where Discord and forum names match |
 
 ## Environment Variables
 

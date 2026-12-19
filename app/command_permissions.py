@@ -191,6 +191,13 @@ COMMAND_PERMISSION_DEFAULTS = {
     "support_ticket_categories": COMMAND_PERMISSION_DEFAULT_POLICY_MODERATOR_IDS,
     "create_ticket": COMMAND_PERMISSION_DEFAULT_POLICY_PUBLIC,
     "create_ticket_from_message": COMMAND_PERMISSION_DEFAULT_POLICY_PUBLIC,
+    "register": COMMAND_PERMISSION_DEFAULT_POLICY_PUBLIC,
+    "unregister": COMMAND_PERMISSION_DEFAULT_POLICY_PUBLIC,
+    "link_pending": COMMAND_PERMISSION_DEFAULT_POLICY_MODERATOR_IDS,
+    "link_approve": COMMAND_PERMISSION_DEFAULT_POLICY_MODERATOR_IDS,
+    "link_reject": COMMAND_PERMISSION_DEFAULT_POLICY_MODERATOR_IDS,
+    "link_map": COMMAND_PERMISSION_DEFAULT_POLICY_MODERATOR_IDS,
+    "link_suggest": COMMAND_PERMISSION_DEFAULT_POLICY_MODERATOR_IDS,
 }
 
 for _command_key in MODERATOR_ONLY_COMMAND_KEYS:
@@ -283,6 +290,13 @@ COMMAND_PERMISSION_METADATA = {
     "support_ticket_categories": {"label": "/support-ticket-categories", "description": "List Freshdesk solution/knowledge-base categories."},
     "create_ticket": {"label": "/create-ticket", "description": "Create a Freshdesk ticket from Discord."},
     "create_ticket_from_message": {"label": "/create-ticket-from-message", "description": "Create a Freshdesk ticket from an existing Discord message."},
+    "register": {"label": "/register", "description": "Link your Discord account to your GL.iNet forum account."},
+    "unregister": {"label": "/unregister", "description": "Remove the link between your Discord and forum accounts."},
+    "link_pending": {"label": "/link pending", "description": "List forum link requests waiting for approval."},
+    "link_approve": {"label": "/link approve", "description": "Approve a member's pending forum link."},
+    "link_reject": {"label": "/link reject", "description": "Decline a pending forum link."},
+    "link_map": {"label": "/link map", "description": "Create an approved link for a member by staff decision."},
+    "link_suggest": {"label": "/link suggest", "description": "Propose links where Discord and forum names match."},
 }
 
 COMMAND_PERMISSIONS_FILE = "command_permissions.json"  # path relative to DATA_DIR; actual path built by caller
