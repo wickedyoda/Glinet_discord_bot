@@ -25,7 +25,7 @@ This page reflects the current environment behavior in bot.py and .env.example.
 | `DATA_DIR` | `data` | Runtime data directory |
 | `LOG_DIR` | `/logs` | Log file directory |
 | `LOG_HARDEN_FILE_PERMISSIONS` | `true` | Restrictive file permissions for logs |
-| `LOG_RETENTION_DAYS` | `90` | Rotated log retention |
+| `LOG_RETENTION_DAYS` | `30` | Rotated log retention |
 | `LOG_ROTATION_INTERVAL_DAYS` | `1` | Log rotation interval |
 | `LOG_LEVEL` | `INFO` | Bot/web verbosity |
 | `CONTAINER_LOG_LEVEL` | `ERROR` | `container_errors.log` threshold |

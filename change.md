@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented in this file.
 
+## [2026-12-18] - Security Defaults and Documentation
+
+### Security
+- `docker-compose.yml` no longer falls back to a public default web-admin password
+  when `WEB_ADMIN_DEFAULT_PASSWORD` is unset; startup now requires the operator to
+  provide it.
+- The compose log-retention default is now 30 days, matching `bot.py`,
+  `.env.example` and the published retention baseline (README and wiki updated).
+
+### Tests
+- Added a regression assertion that the shipped compose file carries no default
+  admin password or session secret and uses the 30-day log-retention default.
+
 ## [2026-12-18] - Member Link Security Fixes
 
 ### Security

@@ -109,3 +109,11 @@ def test_env_example_ships_no_working_credentials():
     assert values.get("WEB_ADMIN_DEFAULT_PASSWORD", "") == ""
     assert values.get("WEB_ADMIN_SESSION_SECRET", "") == ""
     assert values.get("MEMBER_ACTIVITY_RECENT_RETENTION_DAYS", "") == "90"
+
+
+def test_docker_compose_ships_no_default_credentials_or_stale_retention():
+    text = (REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+    assert "${WEB_ADMIN_DEFAULT_PASSWORD:-}" in text
+    assert "${WEB_ADMIN_SESSION_SECRET:-}" in text
+    assert "${LOG_RETENTION_DAYS:-30}" in text
+    assert "Ab!12xy" not in text

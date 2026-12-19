@@ -515,19 +515,25 @@ Notes:
   - Enabled Features (multi-select: Forum Search, Topic Lookups, Category Browsing, Create Topics, Reply To Topics)
 - Save applies to the selected guild only
 
-### `/admin/discourse/viewer` (Read-only for all users)
+### `/admin/discourse/viewer` (Owner-only, read-only)
 
 - Scoped to the selected server
-- Read-only viewer showing live Discourse forum data
+- Owner-only via the `discourse` permission area; read-only viewer showing live Discourse forum data
 - Sections:
   1. **Integration Settings** — displays effective configuration (base URL, API username status, profile, timeout, state, features)
   2. **Bot Commands** — lists available Discord commands
   3. **Categories** — live list of forum categories (auto-refreshes)
   4. **Recent Topics** — live list of recent forum topics (auto-refreshes)
   5. **Search** — search box for querying the forum
-- All users can view; only admins can navigate to `/admin/discourse` to edit settings
+- Owner-only (`discourse` area); only Owner or an explicitly granted custom group can view or export
 - API endpoints: `/admin/discourse/viewer/api/categories` and `/admin/discourse/viewer/api/topics`
 - Search page: `/admin/discourse/viewer/search?q=...`
+
+### `/admin/discourse-activity` and `/admin/discourse-activity/export` (Owner-only)
+
+- Staff activity report (posts, topics, handled threads, mean reply time) for the selected window
+- **Download Activity Export** downloads the table as CSV (`rank,username,posts,topics,handled,mean_reply_seconds`)
+- Both the page and export are in the `discourse` area and owner-only by default
 
 ### `/admin/uptime-kuma/proxy/<path>` (Admin-only)
 

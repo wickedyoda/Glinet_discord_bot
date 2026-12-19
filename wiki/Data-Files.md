@@ -68,7 +68,7 @@ When enabled (`LOG_HARDEN_FILE_PERMISSIONS=true`), application attempts:
 ## Log Rotation and Retention
 
 - Runtime logs rotate on a timed schedule (`LOG_ROTATION_INTERVAL_DAYS`, default `1`).
-- Retention is bounded by `LOG_RETENTION_DAYS` (default `90` days).
+- Retention is bounded by `LOG_RETENTION_DAYS` (default `30` days).
 - Rotation is UTC-based and keeps only the latest retention window.
 
 ## Backup Guidance

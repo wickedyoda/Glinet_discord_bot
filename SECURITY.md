@@ -59,8 +59,9 @@ This project implements the following controls to align with Discord developer s
     server-event-log exceptions are disclosed below
   - No user data is sold, and no data is used for advertising or profiling beyond the bot's own features
   - Data-deletion requests are honoured through the process documented in `tos_privacy.md` §22
-  - The bot token and every other credential live in `.env`, which is git-ignored; `.env.example`
-    ships no working credential, no default password and no signing secret
+  - The bot token and every other credential live in `.env`, which is git-ignored;
+    `.env.example` and `docker-compose.yml` ship no working credential, no default password
+    and no signing secret
 - Web-only admin identity lifecycle:
   - No Discord `/login` or `!login` flow for web user creation
   - No public self-signup route
