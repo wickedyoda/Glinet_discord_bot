@@ -118,6 +118,7 @@ def _make_app(
         "welcome_channel_image_enabled": "",
         "welcome_dm_image_enabled": "",
         "welcome_channel_message": "",
+        "welcome_channel_messages": "",
         "welcome_dm_message": "",
         "welcome_image_filename": "",
         "welcome_image_media_type": "",
@@ -169,6 +170,7 @@ def _make_app(
                 "welcome_channel_image_enabled": str(payload.get("welcome_channel_image_enabled") or "").strip(),
                 "welcome_dm_image_enabled": str(payload.get("welcome_dm_image_enabled") or "").strip(),
                 "welcome_channel_message": str(payload.get("welcome_channel_message") or "").strip(),
+                "welcome_channel_messages": str(payload.get("welcome_channel_messages") or "").strip(),
                 "welcome_dm_message": str(payload.get("welcome_dm_message") or "").strip(),
                 "welcome_image_filename": str(payload.get("welcome_image_filename") or "").strip(),
                 "welcome_image_media_type": str(payload.get("welcome_image_media_type") or "").strip(),
@@ -2811,6 +2813,7 @@ def test_admin_can_save_guild_settings(tmp_path: Path):
             "welcome_channel_image_enabled": "1",
             "welcome_dm_image_enabled": "1",
             "welcome_channel_message": "Welcome to {guild_name}, {member_mention}.",
+            "welcome_channel_messages": "Welcome to {guild_name}, {member_mention}.\nGlad to have you here, {member_name}!",
             "welcome_dm_message": "Hi {member_name}, welcome to {guild_name}.",
         }
     )
@@ -2826,6 +2829,8 @@ def test_admin_can_save_guild_settings(tmp_path: Path):
     assert b"Guild settings updated by admin@example.com." in response.data
     assert b"Current value (not found): 9999" not in response.data
     assert b"welcome_channel_message" in response.data
+    assert b"welcome_channel_messages" in response.data
+    assert b"2 message(s)" in response.data
     assert b"welcome_dm_message" in response.data
     assert b"Firmware Monitor" in response.data
     assert b"Reddit Feed Monitor" in response.data

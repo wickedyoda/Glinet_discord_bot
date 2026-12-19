@@ -1940,6 +1940,7 @@ def ensure_db_schema():
                 welcome_channel_image_enabled INTEGER NOT NULL DEFAULT 0,
                 welcome_dm_image_enabled INTEGER NOT NULL DEFAULT 0,
                 welcome_channel_message TEXT NOT NULL DEFAULT '',
+                welcome_channel_messages TEXT NOT NULL DEFAULT '',
                 welcome_dm_message TEXT NOT NULL DEFAULT '',
                 welcome_image_filename TEXT NOT NULL DEFAULT '',
                 welcome_image_media_type TEXT NOT NULL DEFAULT '',
@@ -2543,6 +2544,8 @@ def ensure_db_schema():
             conn.execute("ALTER TABLE guild_settings ADD COLUMN welcome_dm_image_enabled INTEGER NOT NULL DEFAULT 0")
         if "welcome_channel_message" not in guild_settings_columns:
             conn.execute("ALTER TABLE guild_settings ADD COLUMN welcome_channel_message TEXT NOT NULL DEFAULT ''")
+        if "welcome_channel_messages" not in guild_settings_columns:
+            conn.execute("ALTER TABLE guild_settings ADD COLUMN welcome_channel_messages TEXT NOT NULL DEFAULT ''")
         if "welcome_dm_message" not in guild_settings_columns:
             conn.execute("ALTER TABLE guild_settings ADD COLUMN welcome_dm_message TEXT NOT NULL DEFAULT ''")
         if "welcome_image_filename" not in guild_settings_columns:
@@ -7355,6 +7358,7 @@ def build_guild_settings_web_payload(guild_id: int | str | None = None):
             "welcome_channel_image_enabled": 1 if int(settings.get("welcome_channel_image_enabled") or 0) > 0 else 0,
             "welcome_dm_image_enabled": 1 if int(settings.get("welcome_dm_image_enabled") or 0) > 0 else 0,
             "welcome_channel_message": str(settings.get("welcome_channel_message") or ""),
+            "welcome_channel_messages": str(settings.get("welcome_channel_messages") or ""),
             "welcome_dm_message": str(settings.get("welcome_dm_message") or ""),
             "welcome_image_filename": welcome_image_filename,
             "welcome_image_media_type": welcome_image_media_type,
@@ -7421,6 +7425,7 @@ def build_guild_settings_web_payload(guild_id: int | str | None = None):
             "welcome_channel_image_enabled": 1 if int(settings.get("welcome_channel_image_enabled") or 0) > 0 else 0,
             "welcome_dm_image_enabled": 1 if int(settings.get("welcome_dm_image_enabled") or 0) > 0 else 0,
             "welcome_channel_message": str(settings.get("welcome_channel_message") or ""),
+            "welcome_channel_messages": str(settings.get("welcome_channel_messages") or ""),
             "welcome_dm_message": str(settings.get("welcome_dm_message") or ""),
             "welcome_image_filename": welcome_image_filename,
             "welcome_image_media_type": welcome_image_media_type,
@@ -14820,11 +14825,36 @@ def format_member_activity_window_summary(window: dict):
     return "\n".join(lines)
 
 
+def _welcome_rotation_state_key(guild_id: int) -> str:
+    return f"welcome_channel_rotation_state:{int(guild_id)}"
+
+
+def load_welcome_rotation_state(guild_id: int):
+    raw_value = db_kv_get(_welcome_rotation_state_key(guild_id))
+    if not raw_value:
+        return None
+    try:
+        payload = json.loads(raw_value)
+    except (TypeError, ValueError):
+        return None
+    return payload if isinstance(payload, dict) else None
+
+
+def save_welcome_rotation_state(guild_id: int, state: dict) -> None:
+    db_kv_set(
+        _welcome_rotation_state_key(guild_id),
+        json.dumps(state, separators=(",", ":"), sort_keys=True),
+    )
+
+
 async def send_configured_welcome_messages(member: discord.Member):
+    guild_id = int(member.guild.id)
     await send_configured_welcome_messages_impl(
         member,
         load_guild_settings=load_guild_settings,
         logger=logger,
+        load_rotation_state=lambda: load_welcome_rotation_state(guild_id),
+        save_rotation_state=lambda state: save_welcome_rotation_state(guild_id, state),
     )
 
 
