@@ -153,6 +153,27 @@ The bot can automatically post replies as comments on Reddit submissions that ma
 
 Detailed documentation: [`wiki/Reddit-Auto-Responder.md`](./wiki/Reddit-Auto-Responder.md)
 
+## Reddit Activity Report
+
+`scripts/reddit_activity.py` reports what named Reddit accounts have been doing in a subreddit — comments, threads opened, distinct threads touched, direct replies to threads, and how long after a thread was posted the reply landed. It is read-only and needs no credentials.
+
+```bash
+# default: the eight GL.iNet staff accounts, r/GlInet, last 30 days
+python scripts/reddit_activity.py
+
+# any accounts, shorter window, files out
+python scripts/reddit_activity.py --users WillQiu,GL-Miles --days 7 \
+    --csv users.csv --threads-csv threads.csv --json report.json
+```
+
+- `--users` — comma-separated usernames (`u/` prefix accepted). Defaults to `REDDIT_TRACKED_USERS` if set, otherwise the staff list in `app/reddit_activity.py`: `WillQiu`, `Inevitable-Yak1688`, `Lumpy-Account-485`, `ThaliaTan`, `OkResolution3937`, `GL-Miles`, `GLiNet_WiFi`, `SpecialistForever275`.
+- `--subreddit` (default `GlInet`), `--days` (default 30).
+- `--csv` — per-account table: `username,comments,posts,threads_engaged,top_level_replies,median_reply_minutes,first_activity_utc,last_activity_utc`. `top_level_replies` counts comments posted directly to a thread (the "responded" count; nested replies are counted in `comments` only). `median_reply_minutes` is the median of minutes from thread creation to the account's direct reply, over replies whose thread record could be read.
+- `--threads-csv` — per-thread table, fastest response first: `thread_id,title,thread_author,created_utc,permalink,answered_by,first_reply_utc,response_minutes,tracked_replies`. `response_minutes` runs from thread creation to the first comment by any tracked account in that thread (blank when the thread record could not be read); `tracked_replies` counts comments in the thread by tracked accounts, not the thread's total comment count.
+- `--json` — the full payload.
+
+**Data source.** Reddit's own endpoints refuse datacenter IPs (HTTP 403), so the report reads the public Arctic Shift archive (`arctic-shift.photon-reddit.com`) with a browser User-Agent. That archive throttles: an overloaded query answers HTTP 422 `Timeout. Maybe slow down a bit`, and a dropped response carries `data: null`. Both are retried with backoff (5 attempts, 10s steps), and an exhausted retry budget exits 1 with an error — it never reports throttling as "no activity". Requests are paced at 3s, so a run over eight accounts takes a minute or two.
+
 ## Contributing
 
 Use complete commit and PR descriptions for all changes.
