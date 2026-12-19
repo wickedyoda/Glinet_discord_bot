@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented in this file.
 
+## [2026-12-18] - Self-Signed TLS Key Size
+
+### Security
+- The auto-generated HTTPS certificate for the web admin now uses a 3072-bit
+  RSA key instead of 2048-bit, clearing the Semgrep
+  `insufficient-rsa-key-size` code-scanning alert (#327). Covers only newly
+  generated certificates; existing `data/ssl/tls.*` files are left untouched.
+
 ## [2026-12-18] - Rotating Welcome Messages
 
 ### Added

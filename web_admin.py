@@ -1846,7 +1846,7 @@ def _resolve_ssl_file_path(ssl_dir: Path, raw_value: str, default_name: str) -> 
 
 def _build_self_signed_certificate(cert_path: Path, key_path: Path, common_name: str):
     safe_common_name = (common_name or "localhost").strip() or "localhost"
-    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
     subject = issuer = x509.Name(
         [
             x509.NameAttribute(NameOID.COUNTRY_NAME, "US"),
