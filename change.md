@@ -15,6 +15,12 @@ All notable changes to this project are documented in this file.
 - Added the new commands to `bot.py`'s `COMMAND_PERMISSION_METADATA`, so they
   appear in the web admin Command Permissions page like their peers.
 
+### Documentation
+- Updated `SECURITY.md`, `tos_privacy.md`, `wiki/Discourse-Integration.md` and
+  `wiki/Security-Hardening.md` for Discord–forum link metadata, the forum-only
+  permission area, and read-only public Reddit activity reporting; corrected
+  the README log-retention default to match the code and `.env.example` (30 days).
+
 ## [2026-12-18] - Fuzz Workflow on Python 3.12
 
 ### Fixed

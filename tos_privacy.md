@@ -2,7 +2,7 @@
 # Privacy Policy, Terms of Use, Acceptable Use Policy, GitHub Repository Terms, and Disclaimer
 
 **Effective Date:** October 1, 2026  
-**Last Updated:** October 1, 2026  
+**Last Updated:** December 18, 2026  
 **Operator:** WickedYoda  
 **Project Repository:** [github.com/wickedyoda/Glinet_discord_bot](https://github.com/wickedyoda/Glinet_discord_bot)  
 **Security / Privacy Contact:** [wicked@wickedyoda.com](mailto:wicked@wickedyoda.com)  
@@ -197,7 +197,7 @@ The Project may process information including:
 - command-use records;
 - member-activity statistics;
 - Freshdesk support-ticket information;
-- Discourse/forum search queries, categories, topic identifiers, and submitted forum content;
+- Discourse/forum search queries, categories, topic identifiers, submitted forum content, and Discord–forum account link metadata (forum username, forum user ID, forum display name, verification status, and public profile information used to verify ownership);
 - web-administration account information;
 - web-administration permission and role assignments;
 - security, authentication, session, and audit records;
@@ -398,8 +398,10 @@ Depending on per-guild configuration and available API permissions, features may
 - recent-topic retrieval;
 - topic lookup;
 - announcement or webhook-related functionality;
-- topic creation; and
-- replies to topics.
+- topic creation;
+- replies to topics;
+- account linking between Discord members and forum accounts; and
+- forum activity reporting and CSV export.
 
 The Bot may transmit to the configured forum:
 
@@ -407,8 +409,11 @@ The Bot may transmit to the configured forum:
 - topic or category identifiers;
 - requested URLs;
 - post or reply content;
+- a forum username requested for account linking or profile verification;
 - configured API username information;
 - other information necessary to perform the requested forum action.
+
+When a member links a Discord account to a forum account, the Bot reads the public forum profile — including the About Me field — to verify the caller's Discord ID, then stores link metadata. The proof text is not retained; a pending link does not affect activity records until a moderator approves it. Forum activity reports are derived from public forum data and are restricted to the forum permission area.
 
 When a User intentionally invokes a feature that creates a topic or reply, the User directs the Bot to transmit the submitted content to the configured forum.
 
@@ -436,8 +441,11 @@ Where enabled and configured by an administrator, the Bot may:
 - poll configured subreddits or feeds;
 - evaluate public post titles or related public content against configured rules;
 - store identifiers needed to avoid duplicate automated responses;
-- store rule status, last-match, last-reply, or error information; and
-- post comments using the Reddit account configured by the Project operator.
+- store rule status, last-match, last-reply, or error information;
+- post comments using the Reddit account configured by the Project operator; and
+- generate read-only activity reports for named public accounts from public Reddit content or public archives.
+
+Read-only activity reports do not use Reddit credentials, do not post to Reddit, and do not store report data beyond any output files the operator chooses to write.
 
 Reddit credentials used by the WickedYoda-operated deployment are intended to be stored as secrets and are not intended to be displayed to ordinary Users.
 
@@ -484,9 +492,11 @@ Examples include:
 - a Freshdesk ticket being associated with a private Discord thread;
 - a Discord command searching a Discourse forum;
 - a Discord command creating or replying to a Discourse topic;
+- a Discord member linking their account to a forum account and a moderator reviewing it;
 - the web-admin interface retrieving Freshdesk or Discourse data;
-- monitoring an external service and posting a notification to Discord; and
-- an automated Reddit rule posting a comment through Reddit.
+- monitoring an external service and posting a notification to Discord;
+- an automated Reddit rule posting a comment through Reddit; and
+- reading a public Reddit archive to generate a read-only activity report.
 
 When a User knowingly invokes a feature that requires a transfer, the User directs the Project to transmit the information reasonably necessary to perform that action.
 
@@ -528,8 +538,9 @@ Project Data may be shared or transmitted:
 
 - to Discord where necessary to provide Bot responses or actions;
 - to Freshdesk/Freshworks when a Freshdesk feature is used;
-- to a configured Discourse forum when a forum feature is used;
+- to a configured Discourse forum when a forum feature is used, including public profile lookup for account linking;
 - to Reddit when an enabled Reddit action is performed;
+- to a public Reddit archive when a read-only activity report is generated;
 - to other Third-Party Services when an enabled feature requires their API or service;
 - to infrastructure providers used to host or secure the Project;
 - when a User or administrator directs the transfer;
@@ -549,6 +560,7 @@ Retention depends on the type of Project Data.
 Current Project design and documentation include:
 
 - member-activity analytics using an approximately **90-day rolling history**;
+- Discord–forum account links retained until removed with `/unregister`, by a moderator, or through a deletion request; rejected claims are deleted immediately;
 - operational log-retention controls with a documented default of **30 days**; and
 - database records retained as necessary to preserve configuration, permissions, guild settings, tickets, feature state, security state, or other continuing functionality.
 
@@ -594,6 +606,8 @@ The Project is designed with security controls that may include:
 - restrictive browser security headers;
 - role-based command permissions;
 - administrative route guards;
+- moderator review of Discord–forum account links before they affect activity records;
+- a separate forum-only web permission area;
 - encrypted member-activity identity fields;
 - protected or encrypted integration credentials where supported;
 - restrictive file permissions;
