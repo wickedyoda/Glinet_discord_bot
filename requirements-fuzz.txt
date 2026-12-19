@@ -4,7 +4,7 @@
 # fuzz job is pinned the same way the runtime lock is: a compromised or
 # re-published artifact cannot be pulled in by a floating version.
 #
-# Python 3.11 (the version the fuzz workflow uses) has a manylinux wheel for
+# Python 3.12 (the version the fuzz workflow uses) has a manylinux wheel for
 # this release; keep the pin and the interpreter in step.
 atheris==3.1.0 \
     --hash=sha256:315a0b5c819852b1ffe1ca72efc389c7724881f2c33e4aacb8c6bcec49bd5011 \

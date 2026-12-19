@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented in this file.
 
+## [2026-12-18] - Fuzz Workflow on Python 3.12
+
+### Fixed
+- The Fuzz (Atheris) workflow now runs on Python 3.12: atheris 3.1.0 publishes
+  cp312–cp314 wheels only, so the previous Python 3.11 job failed at dependency
+  installation (`No matching distribution found for atheris==3.1.0`) on every
+  PR touching `app/**`.
+- The fuzz workflow's path filter now covers `requirements*.txt` and
+  `.github/workflows/fuzzing.yml`, replacing the stale
+  `.github/workflows/cflite-pr.yml` entry, so dependency bumps and workflow
+  edits are fuzzed too.
+
 ## [2026-12-18] - Self-Signed TLS Key Size
 
 ### Security
