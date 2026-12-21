@@ -127,5 +127,9 @@ def test_send_server_event_log_custom_actor():
             assert "📌 **Server Event:** `member_role_added`" in sent_message
             assert "**Actor:** <@999> (`999`)" in sent_message
             assert sent_message.count("**Actor:**") == 1
+            allowed_mentions = mock_channel.send.call_args.kwargs["allowed_mentions"]
+            assert allowed_mentions.users is False
+            assert allowed_mentions.roles is False
+            assert allowed_mentions.everyone is False
 
     asyncio.run(_run())

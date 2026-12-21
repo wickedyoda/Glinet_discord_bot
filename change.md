@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented in this file.
 
+## [2026-12-20] - Log Messages No Longer Ping Members
+
+### Fixed
+- Server-event log posts now send `allowed_mentions=none`, so member, user and
+  role mentions inside log entries no longer notify the people in them.
+- The server-event actor is rendered as a plain user name plus ID instead of a
+  user mention; the audit-log mirror also suppresses mentions.
+
+### Tests
+- Added a regression assertion that server-event logs pass a no-mentions policy.
+
 ## [2026-12-18] - Security Defaults and Documentation
 
 ### Security

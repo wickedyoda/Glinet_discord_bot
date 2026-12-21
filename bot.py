@@ -11151,7 +11151,8 @@ async def send_server_event_log(guild: discord.Guild, event_name: str, details: 
         actor_text = actor.strip() or "system"
     elif actor is not None:
         if hasattr(actor, "mention"):
-            actor_text = f"{actor.mention} (`{actor.id}`)"
+            # Logs are informational: show the actor by name, never ping them.
+            actor_text = f"{actor} (`{actor.id}`)"
         else:
             actor_text = f"{actor} (`{getattr(actor, 'id', 'N/A')}`)"
     else:
@@ -11185,7 +11186,7 @@ async def send_server_event_log(guild: discord.Guild, event_name: str, details: 
         return False
 
     try:
-        await channel.send(message)
+        await channel.send(message, allowed_mentions=discord.AllowedMentions.none())
         logger.info(
             "WEB_AUDIT log_dispatch event=server_event expected_guild_id=%s resolved_channel_id=%s actual_channel_guild_id=%s sent=True",
             guild.id,
@@ -21746,7 +21747,8 @@ async def on_audit_log_entry_create(entry: discord.AuditLogEntry):
     reason = f" — {entry.reason}" if entry.reason else ""
     try:
         await channel.send(
-            f"**Audit:** {entry.action.name}{target} by {actor}{reason}"[:1900]
+            f"**Audit:** {entry.action.name}{target} by {actor}{reason}"[:1900],
+            allowed_mentions=discord.AllowedMentions.none(),
         )
     except (discord.Forbidden, discord.HTTPException):
         logger.warning("Could not mirror audit entry %s in guild %s", entry.action, guild.id)
