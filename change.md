@@ -2,6 +2,23 @@
 
 All notable changes to this project are documented in this file.
 
+## [2026-12-24] - Structural Cleanup: Extract Schema and Web Layout
+
+### Changed
+- Moved the write-once SQLite schema and migration bootstrap out of `bot.py`
+  into `app/db_schema.py` (`initialize_database(conn, guild_id)`). The bot's
+  `ensure_db_schema()` wrapper still runs the same transaction and migration
+  order, but `bot.py` drops from 22,804 to 21,567 lines.
+- Moved the static web admin HTML shell (CSS, navigation markup, and shared
+  JavaScript) out of `web_admin.py` into `app/web_layout_template.py`. The
+  `_render_layout()` context and permission logic stays in `web_admin.py`;
+  web pages drop from 11,336 to 10,276 lines.
+- Added `references/remote-compose-deploy.md` to the maintenance skill with
+  the serv2 compose path pitfall.
+
+### Verified
+- Full test suite, ruff, and `py_compile` pass after the extraction.
+
 ## [2026-12-24] - Moderation Tools Expansion
 
 ### Added
