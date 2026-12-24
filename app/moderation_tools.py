@@ -186,6 +186,15 @@ def list_notes(conn, guild_id: int, user_id: int) -> list[dict]:
     ]
 
 
+def delete_note(conn, guild_id: int, user_id: int, note_id: int) -> bool:
+    """Delete one staff note, scoped to its guild and member."""
+    cursor = conn.execute(
+        "DELETE FROM moderation_notes WHERE guild_id = ? AND user_id = ? AND id = ?",
+        (int(guild_id), int(user_id), int(note_id)),
+    )
+    return bool(cursor.rowcount)
+
+
 def build_history(conn, guild_id: int, user_id: int, *, limit: int = MAX_HISTORY_ROWS) -> dict:
     """Warnings, notes and recorded actions for one member, newest first."""
     warnings = list_warnings(conn, guild_id, user_id, include_cleared=True)

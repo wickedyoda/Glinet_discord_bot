@@ -2,6 +2,30 @@
 
 All notable changes to this project are documented in this file.
 
+## [2026-12-24] - Moderation Tools Expansion
+
+### Added
+- The **Members** web page now supports Warn, Add Note, Clear Warnings,
+  Softban, per-member History, and Unban-by-ID alongside the existing role,
+  timeout, kick, and ban actions. History shows warnings, staff notes, and
+  recorded moderation actions in one view.
+- Added `/userinfo` for a moderator overview (account/server dates, timeout,
+  roles, active warnings, notes).
+- Added `/delnote` to delete one staff note, and `/notes` now shows note IDs.
+- Added `/modqueue` for open reports and appeals; all three commands are
+  moderator-gated in both command-permission tables.
+
+## [2026-12-24] - Guild-Scoped User Update Logs
+
+### Fixed
+- Username and avatar changes are now written to each managed guild where the
+  user is actually a member. Previously the event was routed to a single
+  preferred guild, so shared members could produce logs in one guild only and
+  could be attributed to the wrong server. Each guild's log channel now gets
+  the event only for its own members.
+- Replaced the preferred-guild lookup with an explicit mutual-managed-guild
+  lookup used by the `on_user_update` handler.
+
 ## [2026-12-20] - Log Messages No Longer Ping Members
 
 ### Fixed
