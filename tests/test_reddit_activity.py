@@ -18,6 +18,7 @@ from app.reddit.activity import (
     build_report,
     build_threads_csv,
     build_users_csv,
+    count_subreddit_activity,
     parse_usernames,
 )
 
@@ -217,3 +218,54 @@ def test_a_refused_batch_falls_back_to_single_id_lookups():
         posts = reddit_activity.fetch_posts_by_ids(["a1", "b2"], sleep=lambda _s: None)
     assert sorted(posts) == ["a1", "b2"]
     assert attempts[0] == "a1,b2"
+
+
+def test_subreddit_counts_group_posts_and_comments(monkeypatch):
+    calls = []
+
+    def fake_request(path, params, **_kwargs):
+        calls.append((path, params))
+        if path == "/api/posts/search":
+            return [
+                {"id": "p1", "author": "Alice", "created_utc": 1000},
+                {"id": "p2", "author": "Bob", "created_utc": 1100},
+                {"id": "p3", "author": "[deleted]", "created_utc": 1200},
+            ]
+        return [
+            {"id": "c1", "author": "alice", "created_utc": 1300},
+            {"id": "c2", "author": "Bob", "created_utc": 1400},
+            {"id": "c3", "author": "Bob", "created_utc": 1500},
+        ]
+
+    monkeypatch.setattr(reddit_activity, "_request_json", fake_request)
+    payload = count_subreddit_activity("GlInet", 30, now_utc=10_000, sleep=lambda _s: None)
+
+    assert [row["author"] for row in payload["accounts"]] == ["Bob", "Alice"]
+    assert payload["accounts"][0] == {
+        "author": "Bob",
+        "post_count": 1,
+        "reply_count": 2,
+        "last_activity_at": 1500,
+    }
+    assert payload["accounts"][1] == {
+        "author": "Alice",
+        "post_count": 1,
+        "reply_count": 1,
+        "last_activity_at": 1300,
+    }
+    assert payload["totals"]["accounts"] == 2
+    assert payload["totals"]["posts"] == 2
+    assert payload["totals"]["replies"] == 3
+    assert [path for path, _params in calls] == ["/api/posts/search", "/api/comments/search"]
+
+
+def test_subreddit_counts_fail_when_page_ceiling_is_hit(monkeypatch):
+    def fake_request(path, params, **_kwargs):
+        return [
+            {"id": f"{path}-{index}", "author": "Alice", "created_utc": 1000 + index}
+            for index in range(reddit_activity.PAGE_LIMIT)
+        ]
+
+    monkeypatch.setattr(reddit_activity, "_request_json", fake_request)
+    with pytest.raises(RedditActivityError):
+        count_subreddit_activity("GlInet", 30, now_utc=100_000, sleep=lambda _s: None, max_pages=1)

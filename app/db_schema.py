@@ -250,6 +250,17 @@ def initialize_database(conn, guild_id: int) -> None:
             FOREIGN KEY(feed_id) REFERENCES reddit_feed_subscriptions(id) ON DELETE CASCADE
         );
 
+        CREATE TABLE IF NOT EXISTS reddit_account_stats (
+            subreddit TEXT NOT NULL COLLATE NOCASE,
+            author TEXT NOT NULL COLLATE NOCASE,
+            post_count INTEGER NOT NULL DEFAULT 0,
+            reply_count INTEGER NOT NULL DEFAULT 0,
+            last_activity_at INTEGER NOT NULL DEFAULT 0,
+            collected_at TEXT NOT NULL,
+            source TEXT NOT NULL DEFAULT 'arctic_shift',
+            PRIMARY KEY (subreddit, author)
+        );
+
         CREATE TABLE IF NOT EXISTS reddit_auto_respond_rules (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             guild_id INTEGER NOT NULL DEFAULT 0,
@@ -476,6 +487,10 @@ def initialize_database(conn, guild_id: int) -> None:
             ON reddit_feed_subscriptions(enabled);
         CREATE INDEX IF NOT EXISTS idx_reddit_feed_seen_posts_feed_id
             ON reddit_feed_seen_posts(feed_id);
+        CREATE INDEX IF NOT EXISTS idx_reddit_account_stats_posts
+            ON reddit_account_stats(subreddit, post_count DESC);
+        CREATE INDEX IF NOT EXISTS idx_reddit_account_stats_replies
+            ON reddit_account_stats(subreddit, reply_count DESC);
         CREATE INDEX IF NOT EXISTS idx_youtube_subscriptions_enabled
             ON youtube_subscriptions(enabled);
         CREATE INDEX IF NOT EXISTS idx_linkedin_subscriptions_enabled

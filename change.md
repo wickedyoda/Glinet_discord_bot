@@ -17,6 +17,21 @@ All notable changes to this project are documented in this file.
 ### Verified
 - Import smoke checks, ruff, `py_compile`, and full test suite pass.
 
+## [2026-12-25] - Reddit Account Count Index
+
+### Added
+- `reddit_account_stats` table for aggregate post/reply counts per account,
+  keyed by `(subreddit, author COLLATE NOCASE)`, with top-25 ranking indexes.
+- `app/reddit/account_stats.py` with upsert, specific-account lookup, top-N
+  query, and refresh paths for named accounts and the whole-subreddit scan.
+- `count_subreddit_activity()` in `app/reddit/activity.py` for the overall
+  top-25 source, with a hard page-ceiling error instead of a silent truncation.
+- `scripts/reddit_account_stats.py` to refresh and print stored counts.
+- Tests for schema, upserts, ranking, snapshot ordering, and subreddit counts.
+
+### Notes
+- No post/comment bodies or FTS tables; this is a count index only.
+
 ## [2026-12-24] - Structural Cleanup: Extract Schema and Web Layout
 
 ### Changed

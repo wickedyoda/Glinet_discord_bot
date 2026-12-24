@@ -54,6 +54,7 @@ DEFAULT_TRACKED_USERS = (
 
 PAGE_LIMIT = 100
 MAX_PAGES_PER_QUERY = 20
+MAX_SUBREDDIT_PAGES = 200
 REQUEST_TIMEOUT_SECONDS = 40
 REQUEST_PACE_SECONDS = 3.0
 MAX_ATTEMPTS = 5
@@ -347,6 +348,106 @@ def fetch_posts_by_ids(post_ids: list[str], *, sleep=time.sleep) -> dict[str, di
 
 def _median(values: list[int]) -> int:
     return int(round(statistics.median(values))) if values else 0
+
+
+def count_subreddit_activity(
+    subreddit: str = DEFAULT_SUBREDDIT,
+    days: int = DEFAULT_WINDOW_DAYS,
+    *,
+    now_utc: int | None = None,
+    sleep=time.sleep,
+    max_pages: int = MAX_SUBREDDIT_PAGES,
+) -> dict:
+    """Count every author's posts and comments in the whole subreddit window.
+
+    This is the expensive path behind the overall top-25 table: Arctic Shift
+    has no leaderboard endpoint, so both searches are paged with a timestamp
+    cursor and folded straight into counters. Only counts and the latest
+    activity timestamp are kept; row bodies are discarded page by page.
+    """
+    subreddit = normalize_reddit_subreddit(subreddit)
+    if days < 1 or days > 3650:
+        raise ValueError("days must be between 1 and 3650")
+    if max_pages < 1:
+        raise ValueError("max_pages must be at least 1")
+    until_utc = int(now_utc if now_utc is not None else _now_utc())
+    since_utc = until_utc - int(days) * 86400
+
+    counts: dict[str, dict] = {}
+
+    def _add_rows(rows: list[dict], field: str) -> None:
+        for row in rows:
+            author = str(row.get("author") or "").strip()
+            if not author or author.casefold() == "[deleted]":
+                continue
+            key = author.casefold()
+            entry = counts.setdefault(
+                key,
+                {
+                    "author": author,
+                    "post_count": 0,
+                    "reply_count": 0,
+                    "last_activity_at": 0,
+                },
+            )
+            entry[field] += 1
+            created_utc = int(row.get("created_utc") or 0)
+            if created_utc > entry["last_activity_at"]:
+                entry["last_activity_at"] = created_utc
+
+    for path, field in (
+        ("/api/posts/search", "post_count"),
+        ("/api/comments/search", "reply_count"),
+    ):
+        cursor: int | None = None
+        pages = 0
+        while True:
+            if pages >= max_pages:
+                raise RedditActivityError(
+                    f"{path}: more than {max_pages * PAGE_LIMIT} rows in the window; narrow the date range"
+                )
+            params = {
+                "subreddit": subreddit,
+                "after": int(since_utc),
+                "before": int(until_utc),
+                "sort": "asc",
+                "limit": PAGE_LIMIT,
+            }
+            if cursor is not None:
+                params["after"] = cursor
+            rows = _request_json(path, params, sleep=sleep)
+            if not rows:
+                break
+            _add_rows(rows, field)
+            if len(rows) < PAGE_LIMIT:
+                break
+            next_cursor = max(int(row.get("created_utc") or 0) for row in rows)
+            if cursor is not None and next_cursor <= cursor:
+                raise RedditActivityError(
+                    f"{path}: timestamp cursor did not advance at {next_cursor}; narrow the date range"
+                )
+            cursor = next_cursor
+            pages += 1
+            if pages < max_pages:
+                sleep(REQUEST_PACE_SECONDS)
+
+    accounts = sorted(
+        counts.values(),
+        key=lambda row: (-(int(row["post_count"]) + int(row["reply_count"])), row["author"].casefold()),
+    )
+    return {
+        "ok": True,
+        "subreddit": subreddit,
+        "days": int(days),
+        "since_utc": _utc_iso(since_utc),
+        "generated_at": _utc_iso(until_utc),
+        "accounts": accounts,
+        "totals": {
+            "accounts": len(accounts),
+            "posts": sum(int(row["post_count"]) for row in accounts),
+            "replies": sum(int(row["reply_count"]) for row in accounts),
+        },
+    }
 
 
 def build_report(
