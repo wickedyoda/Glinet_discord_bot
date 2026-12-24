@@ -172,6 +172,7 @@ from app.moderation_tools import (
     add_warning,
     build_history,
     clear_warnings,
+    delete_note,
     format_history_text,
     get_case,
     list_notes,
@@ -1403,6 +1404,18 @@ COMMAND_PERMISSION_METADATA = {
         "label": "/notes",
         "description": "Show a member's staff notes.",
     },
+    "delnote": {
+        "label": "/delnote",
+        "description": "Delete one staff note from a member.",
+    },
+    "userinfo": {
+        "label": "/userinfo",
+        "description": "Moderator overview of a member.",
+    },
+    "modqueue": {
+        "label": "/modqueue",
+        "description": "Show open reports and appeals.",
+    },
     "history": {
         "label": "/history",
         "description": "Warnings, notes and actions for a member.",
@@ -1862,18 +1875,16 @@ def get_managed_guilds():
     return [guild for guild in guilds if guild.id in MANAGED_GUILD_IDS]
 
 
-def get_preferred_managed_guild_for_user(user_id: int | None):
+def get_managed_guilds_for_user(user_id: int | None):
+    """Return every managed guild where this user is a current member."""
     if user_id is None:
-        return None
+        return []
 
-    preferred_guild = bot.get_guild(GUILD_ID) if is_managed_guild_id(GUILD_ID) else None
-    if preferred_guild is not None and preferred_guild.get_member(int(user_id)) is not None:
-        return preferred_guild
-
+    member_guilds = []
     for guild in get_managed_guilds():
         if guild.get_member(int(user_id)) is not None:
-            return guild
-    return None
+            member_guilds.append(guild)
+    return member_guilds
 
 
 def get_db_connection():
@@ -8740,6 +8751,53 @@ async def manage_web_member_async(payload: dict, actor_email: str, guild_id: int
     if bot_member is None:
         return {"ok": False, "error": "Could not resolve the bot member in this guild."}
 
+    audit_actor = build_web_actor_audit_label(actor_email)
+    actor_text = f"web admin {audit_actor}"
+
+    if action == "unban":
+        if not bot_member.guild_permissions.ban_members:
+            return {"ok": False, "error": "Bot is missing the `Ban Members` permission."}
+        action_reason = reason or f"Unbanned by {actor_text}"
+        target = discord.Object(id=member_id)
+        try:
+            await guild.fetch_ban(target)
+        except discord.NotFound:
+            return {"ok": False, "error": "That user is not currently banned."}
+        except discord.HTTPException:
+            logger.exception("Failed to inspect ban for user %s via web admin", member_id)
+            return {"ok": False, "error": "Discord failed to inspect that ban."}
+        try:
+            await guild.unban(target, reason=action_reason)
+        except discord.Forbidden:
+            await send_web_moderation_log(
+                guild,
+                actor_text,
+                "unban_member",
+                reason=action_reason,
+                outcome="failed",
+                details=f"user id `{member_id}`; bot missing `Ban Members` permission or hierarchy block.",
+            )
+            return {"ok": False, "error": "Bot cannot unban that user. Check permissions."}
+        except discord.HTTPException:
+            logger.exception("Failed to unban user %s via web admin", member_id)
+            await send_web_moderation_log(
+                guild,
+                actor_text,
+                "unban_member",
+                reason=action_reason,
+                outcome="failed",
+                details=f"user id `{member_id}`; Discord API error while unbanning.",
+            )
+            return {"ok": False, "error": "Discord failed to unban that user."}
+        await send_web_moderation_log(
+            guild,
+            actor_text,
+            "unban_member",
+            reason=action_reason,
+            details=f"Unbanned user id `{member_id}` via web admin.",
+        )
+        return {"ok": True, "message": f"Unbanned user ID {member_id}."}
+
     member = guild.get_member(member_id)
     if member is None:
         try:
@@ -8752,9 +8810,6 @@ async def manage_web_member_async(payload: dict, actor_email: str, guild_id: int
     can_moderate, target_error = validate_web_moderation_target(member, bot_member)
     if not can_moderate:
         return {"ok": False, "error": target_error}
-
-    audit_actor = build_web_actor_audit_label(actor_email)
-    actor_text = f"web admin {audit_actor}"
 
     if action == "kick":
         if not bot_member.guild_permissions.kick_members:
@@ -8924,6 +8979,107 @@ async def manage_web_member_async(payload: dict, actor_email: str, guild_id: int
         )
         return {"ok": True, "message": f"Removed timeout for {member}."}
 
+    if action in {"warn", "note"}:
+        text = reason.strip()
+        if not text:
+            return {"ok": False, "error": "A reason is required."}
+        if action == "warn" and member.bot:
+            return {"ok": False, "error": "Bots cannot be warned."}
+        with with_db(commit=True) as conn:
+            if action == "warn":
+                case_id = add_warning(
+                    conn,
+                    guild.id,
+                    member.id,
+                    reason=text,
+                    moderator=actor_text,
+                    warning_type="manual",
+                )
+            else:
+                note_id = add_note(conn, guild.id, member.id, note=text, author=actor_text)
+        if action == "warn":
+            delivered = await _dm_member(
+                member,
+                f"You received a warning in **{guild.name}**: {text}\n"
+                f"Case #{case_id}. If you think this is wrong, reply to the moderators.",
+            )
+            await send_web_moderation_log(
+                guild,
+                actor_text,
+                "warn",
+                target=member,
+                reason=text,
+                details=f"case #{case_id}; DM {'sent' if delivered else 'blocked'}",
+            )
+            return {
+                "ok": True,
+                "message": f"Warning #{case_id} recorded for {member}."
+                + ("" if delivered else " Their DMs are closed, so they were not notified."),
+            }
+        await send_web_moderation_log(
+            guild,
+            actor_text,
+            "note",
+            target=member,
+            reason=text,
+            details=f"note #{note_id}",
+        )
+        return {"ok": True, "message": f"Note #{note_id} saved for {member}."}
+
+    if action == "clearwarnings":
+        with with_db(commit=True) as conn:
+            cleared = clear_warnings(conn, guild.id, member.id)
+        if not cleared:
+            return {"ok": False, "error": "That member has no active warnings."}
+        await send_web_moderation_log(
+            guild,
+            actor_text,
+            "clearwarnings",
+            target=member,
+            reason=f"cleared {cleared} warning(s)",
+        )
+        return {"ok": True, "message": f"Cleared {cleared} warning(s) for {member}."}
+
+    if action == "softban":
+        if not bot_member.guild_permissions.ban_members:
+            return {"ok": False, "error": "Bot is missing the `Ban Members` permission."}
+        action_reason = reason or f"Softbanned by {actor_text}"
+        try:
+            await member.ban(reason=action_reason, delete_message_seconds=86400)
+            await guild.unban(discord.Object(id=member.id), reason=f"Softban release: {action_reason}")
+        except discord.Forbidden:
+            await send_web_moderation_log(
+                guild,
+                actor_text,
+                "softban",
+                target=member,
+                reason=action_reason,
+                outcome="failed",
+                details="Bot missing `Ban Members` permission or role hierarchy block.",
+            )
+            return {"ok": False, "error": "Bot cannot softban that member. Check permissions and role hierarchy."}
+        except discord.HTTPException:
+            logger.exception("Failed to softban member %s via web admin", member)
+            await send_web_moderation_log(
+                guild,
+                actor_text,
+                "softban",
+                target=member,
+                reason=action_reason,
+                outcome="failed",
+                details="Discord API error while softbanning member.",
+            )
+            return {"ok": False, "error": "Discord failed to softban that member."}
+        await send_web_moderation_log(
+            guild,
+            actor_text,
+            "softban",
+            target=member,
+            reason=action_reason,
+            details="Softbanned and deleted 1 day of messages via web admin.",
+        )
+        return {"ok": True, "message": f"Softbanned {member} and deleted 1 day of messages."}
+
     if action not in {"add_role", "remove_role"}:
         return {"ok": False, "error": "Unsupported member action."}
     if not bot_member.guild_permissions.manage_roles:
@@ -9042,6 +9198,19 @@ def run_web_get_members(guild_id: int, search_query: str = "", role_id: str = ""
     except Exception:
         logger.exception("Unexpected failure while loading web guild members")
         return {"ok": False, "error": "Unexpected error while loading guild members."}
+
+
+def run_web_get_member_history(guild_id, member_id):
+    try:
+        safe_guild_id = int(str(guild_id or "").strip())
+        safe_member_id = int(str(member_id or "").strip())
+    except (TypeError, ValueError):
+        return {"ok": False, "error": "Guild or member id is invalid."}
+    if safe_guild_id <= 0 or safe_member_id <= 0:
+        return {"ok": False, "error": "Guild or member id is invalid."}
+    with with_db() as conn:
+        history = build_history(conn, safe_guild_id, safe_member_id)
+    return {"ok": True, "member_id": str(safe_member_id), "history": history}
 
 
 def run_web_manage_member(payload: dict, actor_email: str, guild_id: int):
@@ -14003,6 +14172,7 @@ def start_web_admin_server():
                     on_get_actions=run_web_get_actions,
                     on_get_members=run_web_get_members,
                     on_manage_member=run_web_manage_member,
+                    on_get_member_history=run_web_get_member_history,
                     on_get_member_activity=run_web_get_member_activity,
                     on_export_member_activity=run_web_export_member_activity,
                     on_get_discourse_activity=run_web_get_discourse_activity,
@@ -15271,25 +15441,28 @@ async def on_bulk_message_delete(messages: list[discord.Message]):
 
 @bot.event
 async def on_user_update(before: discord.User, after: discord.User):
-    guild = get_preferred_managed_guild_for_user(after.id)
-    if guild is None:
+    # Username/avatar changes are global to a Discord user. Log them only in the
+    # guilds the user actually belongs to, and never in a guild they have left.
+    guilds = get_managed_guilds_for_user(after.id)
+    if not guilds:
         return
 
-    member = guild.get_member(after.id)
-    if member is None:
-        return
+    for guild in guilds:
+        member = guild.get_member(after.id)
+        if member is None:
+            continue
 
-    if before.name != after.name or before.global_name != after.global_name:
-        details = (
-            f"**User:** {member.mention} (`{after.id}`)\n"
-            f"**Username:** {clip_text(before.name)} -> {clip_text(after.name)}\n"
-            f"**Global Name:** {clip_text(before.global_name or 'N/A')} -> {clip_text(after.global_name or 'N/A')}\n"
-        )
-        await send_server_event_log(guild, "user_name_change", details)
+        if before.name != after.name or before.global_name != after.global_name:
+            details = (
+                f"**User:** {member.mention} (`{after.id}`)\n"
+                f"**Username:** {clip_text(before.name)} -> {clip_text(after.name)}\n"
+                f"**Global Name:** {clip_text(before.global_name or 'N/A')} -> {clip_text(after.global_name or 'N/A')}\n"
+            )
+            await send_server_event_log(guild, "user_name_change", details)
 
-    if before.display_avatar != after.display_avatar:
-        details = f"**User:** {member.mention} (`{after.id}`)\n**New Avatar:** {after.display_avatar.url}\n"
-        await send_server_event_log(guild, "user_avatar_change", details)
+        if before.display_avatar != after.display_avatar:
+            details = f"**User:** {member.mention} (`{after.id}`)\n**New Avatar:** {after.display_avatar.url}\n"
+            await send_server_event_log(guild, "user_avatar_change", details)
 
 
 async def _resolve_role_change_actor(guild: discord.Guild, target_member_id: int) -> str:
@@ -22019,7 +22192,103 @@ async def notes_slash(interaction: discord.Interaction, member: discord.Member):
         return
     lines = [f"**Notes for {member.mention}**"]
     for note in notes[:15]:
-        lines.append(f"• {note['created_at'][:10]} — {note['note']}")
+        lines.append(f"• `#{note['id']}` {note['created_at'][:10]} — {note['note']}")
+    await interaction.response.send_message("\n".join(lines)[:1900], ephemeral=True)
+
+
+@tree.command(name="delnote", description="Delete one staff note from a member")
+@app_commands.describe(member="Member the note is about", note_id="Note number from /notes")
+async def delnote_slash(interaction: discord.Interaction, member: discord.Member, note_id: int):
+    if not await _require_moderator(interaction, "delnote"):
+        return
+    if interaction.guild is None:
+        await interaction.response.send_message("❌ This command only works in a server.", ephemeral=True)
+        return
+    with with_db(commit=True) as conn:
+        deleted = delete_note(conn, interaction.guild.id, member.id, note_id)
+    if not deleted:
+        await interaction.response.send_message(
+            f"❌ Note #{note_id} was not found for {member.mention}.", ephemeral=True
+        )
+        return
+    await send_moderation_log(
+        interaction.guild,
+        interaction.user,
+        "delete_note",
+        target=member,
+        reason=f"deleted note #{note_id}",
+    )
+    await interaction.response.send_message(
+        f"✅ Deleted note #{note_id} from {member.mention}.", ephemeral=True
+    )
+
+
+@tree.command(name="userinfo", description="Moderator overview of a member")
+@app_commands.describe(member="Member to inspect")
+async def userinfo_slash(interaction: discord.Interaction, member: discord.Member):
+    if not await _require_moderator(interaction, "userinfo"):
+        return
+    if interaction.guild is None:
+        await interaction.response.send_message("❌ This command only works in a server.", ephemeral=True)
+        return
+    with with_db() as conn:
+        history = build_history(conn, interaction.guild.id, member.id)
+    created = f"<t:{int(member.created_at.timestamp())}:f>" if member.created_at else "Unknown"
+    joined = f"<t:{int(member.joined_at.timestamp())}:f>" if member.joined_at else "Unknown"
+    timed_out = (
+        f"<t:{int(member.timed_out_until.timestamp())}:f>"
+        if member.timed_out_until and member.timed_out_until > discord.utils.utcnow()
+        else "No"
+    )
+    roles = [role.mention for role in member.roles if role != interaction.guild.default_role]
+    lines = [
+        f"**User info — {member.mention}**",
+        f"ID: `{member.id}`",
+        f"Account created: {created}",
+        f"Joined server: {joined}",
+        f"Timed out until: {timed_out}",
+        f"Top role: {member.top_role.mention}",
+        f"Roles ({len(roles)}): {', '.join(roles[:10]) or 'none'}" + (" …" if len(roles) > 10 else ""),
+        f"Active warnings: {int(history.get('active_warnings') or 0)}",
+        f"Staff notes: {len(history.get('notes') or [])}",
+    ]
+    await interaction.response.send_message("\n".join(lines)[:1900], ephemeral=True)
+
+
+@tree.command(name="modqueue", description="Show open reports and appeals")
+async def modqueue_slash(interaction: discord.Interaction):
+    if not await _require_moderator(interaction, "modqueue"):
+        return
+    if interaction.guild is None:
+        await interaction.response.send_message("❌ This command only works in a server.", ephemeral=True)
+        return
+    with with_db() as conn:
+        reports = conn.execute(
+            "SELECT id, reporter_id, target_id, reason, created_at FROM moderation_reports "
+            "WHERE guild_id = ? AND status = 'open' ORDER BY id DESC LIMIT 10",
+            (interaction.guild.id,),
+        ).fetchall()
+        appeals = conn.execute(
+            "SELECT id, user_id, case_id, text, created_at FROM moderation_appeals "
+            "WHERE guild_id = ? AND status = 'open' ORDER BY id DESC LIMIT 10",
+            (interaction.guild.id,),
+        ).fetchall()
+    lines = ["**Moderation queue**"]
+    if reports:
+        lines.append("\n**Open reports**")
+        for row in reports:
+            lines.append(
+                f"• Report #{row['id']} — <@{row['target_id']}> — {str(row['reason'] or 'no reason')[:120]}"
+            )
+    if appeals:
+        lines.append("\n**Open appeals**")
+        for row in appeals:
+            lines.append(
+                f"• Appeal #{row['id']} — case #{row['case_id']} — <@{row['user_id']}> — "
+                f"{str(row['text'] or '')[:120]}"
+            )
+    if not reports and not appeals:
+        lines.append("\nNo open reports or appeals.")
     await interaction.response.send_message("\n".join(lines)[:1900], ephemeral=True)
 
 

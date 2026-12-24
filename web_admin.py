@@ -3638,6 +3638,7 @@ def create_web_app(
     on_get_actions=None,
     on_get_members=None,
     on_manage_member=None,
+    on_get_member_history=None,
     on_get_member_activity=None,
     on_export_member_activity=None,
     on_get_discourse_activity=None,
@@ -9755,6 +9756,7 @@ def create_web_app(
             page = max(1, int(request.values.get("page") or 1))
         except (TypeError, ValueError):
             page = 1
+        history_member_id = str(request.values.get("history_member_id") or "").strip()
 
         channel_options, role_options, catalog_error = _load_discord_catalog_options(selected_guild_id)
         members_payload = (
@@ -9762,6 +9764,13 @@ def create_web_app(
             if callable(on_get_members)
             else {"ok": False, "error": "Member management callbacks are not configured."}
         )
+        history_payload = None
+        if history_member_id:
+            history_payload = (
+                on_get_member_history(selected_guild_id, history_member_id)
+                if callable(on_get_member_history)
+                else {"ok": False, "error": "Member history callback is not configured."}
+            )
 
         if request.method == "POST":
             response, messages = process_member_action_submission(
@@ -9789,6 +9798,8 @@ def create_web_app(
             catalog_error=catalog_error,
             current_query=search_query,
             current_role_id=role_filter_id,
+            history_payload=history_payload,
+            history_member_id=history_member_id,
         )
         return _render_page("Members", body, user["email"], bool(user.get("is_admin")))
 
@@ -11176,6 +11187,7 @@ def start_web_admin_interface(
     on_get_actions=None,
     on_get_members=None,
     on_manage_member=None,
+    on_get_member_history=None,
     on_get_member_activity=None,
     on_export_member_activity=None,
     on_get_discourse_activity=None,
@@ -11238,6 +11250,7 @@ def start_web_admin_interface(
         on_get_actions=on_get_actions,
         on_get_members=on_get_members,
         on_manage_member=on_manage_member,
+        on_get_member_history=on_get_member_history,
         on_get_member_activity=on_get_member_activity,
         on_export_member_activity=on_export_member_activity,
         on_get_discourse_activity=on_get_discourse_activity,
