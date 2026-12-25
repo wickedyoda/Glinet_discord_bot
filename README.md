@@ -185,6 +185,26 @@ python scripts/reddit_activity.py --users WillQiu,GL-Miles --days 7 \
 
 **Data source.** Reddit's own endpoints refuse datacenter IPs (HTTP 403), so the report reads the public Arctic Shift archive (`arctic-shift.photon-reddit.com`) with a browser User-Agent. That archive throttles: an overloaded query answers HTTP 422 `Timeout. Maybe slow down a bit`, and a dropped response carries `data: null`. Both are retried with backoff (5 attempts, 10s steps), and an exhausted retry budget exits 1 with an error — it never reports throttling as "no activity". Requests are paced at 3s, so a run over eight accounts takes a minute or two.
 
+## Reddit Account Counts
+
+`reddit_account_stats` stores aggregate per-account counts only: posts, replies (comments), latest activity timestamp, collection time, and source. There is no post/comment body archive or FTS index.
+
+```bash
+# Refresh the named staff accounts
+python scripts/reddit_account_stats.py --tracked
+
+# Scan the whole subreddit window for the overall top 25
+python scripts/reddit_account_stats.py --top-scan --days 30 --top 25
+
+# Read one account
+python scripts/reddit_account_stats.py --account WillQiu
+```
+
+- Specific-account lookup is the `(subreddit, author COLLATE NOCASE)` primary key.
+- The top-25 query ranks `post_count + reply_count` descending; limit accepts 1–500.
+- `--top-scan` pages both Arctic Shift posts and comments for the full window. It is deliberately expensive and raises instead of returning a truncated leaderboard if the page ceiling is reached.
+- `REDDIT_TRACKED_USERS` overrides the default named-account list, same as the activity script.
+
 ## Contributing
 
 Use complete commit and PR descriptions for all changes.
