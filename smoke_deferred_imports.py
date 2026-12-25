@@ -63,7 +63,7 @@ def main():
     ok &= check("bot.parse_firmware_entries", lambda: bot.parse_firmware_entries(firmware_html))
 
     # 3. discourse_announcements.parse_announcement_topics (bs4)
-    from app.discourse_announcements import parse_announcement_topics
+    from app.discourse.announcements import parse_announcement_topics
 
     ann_html = '<html><body><a class="title raw-link" href="/t/example/123">Example</a></body></html>'
     ok &= check(

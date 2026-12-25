@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from html import escape
 
-from app.web_time import format_timestamp_display
+from app.web.time_utils import format_timestamp_display
 
 FORUM_TAG_STATUS_OPTIONS = (
     {"value": "1", "label": "Enabled"},

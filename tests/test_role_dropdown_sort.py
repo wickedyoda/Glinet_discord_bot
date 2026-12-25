@@ -100,7 +100,7 @@ def test_freshdesk_page_role_dropdown_is_sorted():
     unsorted list that never passed through the catalog loader. A dropdown that is
     alphabetical on the settings page but not here would be worse than either.
     """
-    from app.freshdesk_web_helpers import render_freshdesk_viewer_body
+    from app.web.freshdesk_helpers import render_freshdesk_viewer_body
 
     unsorted_roles = [
         {"id": "111", "name": "Member", "label": "@Member"},

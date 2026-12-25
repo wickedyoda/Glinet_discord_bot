@@ -146,7 +146,7 @@ def test_nav_grouping_loses_no_page(tmp_path: Path):
     assert first is not None
     assert first.get_text().strip() == "Go to page..."
 
-    from app.webgui_sections import SECTIONS
+    from app.web.sections import SECTIONS
 
     app = _make_app(tmp_path)
     client = app.test_client()

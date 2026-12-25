@@ -55,107 +55,107 @@ from app.uptime_status import (
     fetch_uptime_metrics_text,
     fetch_uptime_public_config,
 )
-from app.web_activity import (
+from app.web.activity import (
     render_activity_options_body,
     render_activity_overview_body,
     summarize_discourse_activity,
     summarize_member_activity,
 )
-from app.web_audit import should_log_web_audit_event
-from app.web_automod import render_automod_body
-from app.web_blueprints import build_liveness_blueprint
-from app.web_cases import render_cases_body
-from app.web_discourse import (
+from app.web.audit import should_log_web_audit_event
+from app.web.automod import render_automod_body
+from app.web.blueprints import build_liveness_blueprint
+from app.web.cases import render_cases_body
+from app.web.discourse import (
     process_discourse_submission,
     render_discourse_body,
 )
-from app.web_discourse_activity import render_discourse_activity_body
-from app.web_discourse_export import (
+from app.web.discourse_activity import render_discourse_activity_body
+from app.web.discourse_export import (
     build_discourse_activity_csv,
     build_discourse_activity_filename,
 )
-from app.web_discourse_query import render_discourse_query_body
-from app.web_discourse_routes import register_discourse_viewer_blueprint
-from app.web_forum_tags import process_forum_tags_submission, render_forum_tags_body
-from app.web_freshdesk_routes import register_freshdesk_viewer_blueprint
-from app.web_groups import (
+from app.web.discourse_query import render_discourse_query_body
+from app.web.discourse_routes import register_discourse_viewer_blueprint
+from app.web.forum_tags import process_forum_tags_submission, render_forum_tags_body
+from app.web.freshdesk_routes import register_freshdesk_viewer_blueprint
+from app.web.groups import (
     SLUG_LEGACY_ROLES,
     group_for_user,
     permissions_for_slug,
 )
-from app.web_groups import (
+from app.web.groups import (
     assign_user as assign_web_group_user,
 )
-from app.web_groups import (
+from app.web.groups import (
     delete_group as delete_web_group,
 )
-from app.web_groups import (
+from app.web.groups import (
     get_group as get_web_group,
 )
-from app.web_groups import (
+from app.web.groups import (
     list_groups as list_web_groups,
 )
-from app.web_groups import (
+from app.web.groups import (
     member_counts as web_group_member_counts,
 )
-from app.web_groups import (
+from app.web.groups import (
     save_group as save_web_group,
 )
-from app.web_guild_settings import process_guild_settings_submission, render_guild_settings_body
-from app.web_honeypot import process_honeypot_submission, render_honeypot_body
-from app.web_layout_template import LAYOUT_TEMPLATE
-from app.web_members import process_member_action_submission, render_members_body
-from app.web_moderation import process_moderation_submission, render_moderation_body
-from app.web_permission_groups import render_permissions_body
-from app.web_permissions import (
+from app.web.guild_settings import process_guild_settings_submission, render_guild_settings_body
+from app.web.honeypot import process_honeypot_submission, render_honeypot_body
+from app.web.layout_template import LAYOUT_TEMPLATE
+from app.web.members import process_member_action_submission, render_members_body
+from app.web.moderation import process_moderation_submission, render_moderation_body
+from app.web.permission_groups import render_permissions_body
+from app.web.permissions import (
     ADMIN_ONLY_READ_ENDPOINTS,
     permissions_for_role,
     read_area_for_endpoint,
     write_endpoints_for_permissions,
 )
-from app.web_reaction_roles import process_reaction_roles_submission, render_reaction_roles_body
-from app.web_role_access import process_role_access_submission, render_role_access_body
-from app.web_template_cache import render_cached_template as render_template_string
-from app.web_time import format_timestamp_display, parse_iso_datetime_utc
-from app.web_translate_channels import (
-    process_translate_channels_submission,
-    render_translate_channels_body,
-)
-from app.web_user_store import (
-    current_time_iso as _store_now_iso,
-)
-from app.web_user_store import (
-    ensure_default_admin as _store_ensure_default_admin,
-)
-from app.web_user_store import (
-    normalize_guild_group_name as _store_normalize_guild_group_name,
-)
-from app.web_user_store import (
-    normalize_id_string_list as _normalize_id_string_list,
-)
-from app.web_user_store import (
-    normalize_string_id_list as _normalize_string_id_list,
-)
-from app.web_user_store import (
-    open_users_db as _open_users_db,
-)
-from app.web_user_store import (
-    read_guild_groups as _store_read_guild_groups,
-)
-from app.web_user_store import (
-    read_users as _store_read_users,
-)
-from app.web_user_store import (
-    save_guild_groups as _store_save_guild_groups,
-)
-from app.web_user_store import (
-    save_users as _store_save_users,
-)
-from app.webgui_sections import (
+from app.web.reaction_roles import process_reaction_roles_submission, render_reaction_roles_body
+from app.web.role_access import process_role_access_submission, render_role_access_body
+from app.web.sections import (
     SECTION_BY_SLUG,
     SECTIONS,
     announcement_for,
     section_for_endpoint,
+)
+from app.web.template_cache import render_cached_template as render_template_string
+from app.web.time_utils import format_timestamp_display, parse_iso_datetime_utc
+from app.web.translate_channels import (
+    process_translate_channels_submission,
+    render_translate_channels_body,
+)
+from app.web.user_store import (
+    current_time_iso as _store_now_iso,
+)
+from app.web.user_store import (
+    ensure_default_admin as _store_ensure_default_admin,
+)
+from app.web.user_store import (
+    normalize_guild_group_name as _store_normalize_guild_group_name,
+)
+from app.web.user_store import (
+    normalize_id_string_list as _normalize_id_string_list,
+)
+from app.web.user_store import (
+    normalize_string_id_list as _normalize_string_id_list,
+)
+from app.web.user_store import (
+    open_users_db as _open_users_db,
+)
+from app.web.user_store import (
+    read_guild_groups as _store_read_guild_groups,
+)
+from app.web.user_store import (
+    read_users as _store_read_users,
+)
+from app.web.user_store import (
+    save_guild_groups as _store_save_guild_groups,
+)
+from app.web.user_store import (
+    save_users as _store_save_users,
 )
 
 
@@ -8872,7 +8872,7 @@ def create_web_app(
             download_name=build_discourse_activity_filename(days),
         )
 
-    # Register Discourse Forum Viewer blueprint (extracted to app/web_discourse_routes.py)
+    # Register Discourse Forum Viewer blueprint (extracted to app/web/discourse_routes.py)
     register_discourse_viewer_blueprint(
         app,
         current_user=_current_user,
@@ -8956,7 +8956,7 @@ def create_web_app(
         )
         return _render_page("Forum Tags", body, user["email"], bool(user.get("is_admin")))
 
-    # Register Freshdesk Ticket Viewer blueprint (read-only, app/web_freshdesk_routes.py)
+    # Register Freshdesk Ticket Viewer blueprint (read-only, app/web/freshdesk_routes.py)
     def _on_get_freshdesk_env():
         env_vals = _load_effective_env_values(env_file, fallback_env_file)
         freshdesk_config = build_freshdesk_config(env_vals)

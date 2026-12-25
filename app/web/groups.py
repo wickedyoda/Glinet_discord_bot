@@ -1,7 +1,7 @@
 """Web GUI permission groups.
 
 A group is a named set of capabilities plus a scope. Capability is
-``<area>.<read|write>`` over the areas in ``app.web_permissions``; scope decides which
+``<area>.<read|write>`` over the areas in ``app.web.permissions``; scope decides which
 guilds the account may act on and is group-determined, never per-user.
 
 The five roles that used to be hard-coded are seeded as system groups so day one
@@ -20,7 +20,7 @@ import json
 import re
 from datetime import UTC, datetime
 
-from app.web_permissions import ADMIN_ONLY_AREAS, AREAS
+from app.web.permissions import ADMIN_ONLY_AREAS, AREAS
 
 SCOPE_MODES = ("all", "assigned", "pinned")
 

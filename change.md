@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented in this file.
 
+## [2026-12-25] - Organize `app/` into Domain Subpackages
+
+### Changed
+- Moved web admin modules into `app/web/` (renderers, form handlers, callbacks,
+  layout template, and route blueprints).
+- Moved moderation modules into `app/moderation/` (automod, settings, escalation,
+  raid guard, shared bans, honeypot, moderation core/cases/runtime/tools).
+- Moved Discourse modules into `app/discourse/`, Reddit modules into
+  `app/reddit/`, and IRC bridge modules into `app/irc/`.
+- Updated all imports, tests, and current documentation paths; added package
+  `__init__.py` files and a Repository Layout section to README.md.
+
+### Verified
+- Import smoke checks, ruff, `py_compile`, and full test suite pass.
+
 ## [2026-12-24] - Structural Cleanup: Extract Schema and Web Layout
 
 ### Changed

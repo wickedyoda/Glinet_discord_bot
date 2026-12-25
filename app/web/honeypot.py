@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from html import escape
 
-from app.honeypot import (
+from app.moderation.honeypot import (
     HONEYPOT_ACTION_BAN,
     HONEYPOT_ACTION_ROLE,
     HONEYPOT_ACTION_SOFTBAN,

@@ -2,7 +2,7 @@
 
 The page is a form plus its results: summary tiles, an optional card for one person,
 a table of who posted and a paged table of topics. Everything comes from
-``app.discourse_query``; this module only arranges it, and escapes every value that
+``app.discourse.query``; this module only arranges it, and escapes every value that
 came out of the archive.
 """
 

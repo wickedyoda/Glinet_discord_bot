@@ -12,8 +12,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from app import reddit_activity
-from app.reddit_activity import (
+from app.reddit import activity as reddit_activity
+from app.reddit.activity import (
     RedditActivityError,
     build_report,
     build_threads_csv,

@@ -4,8 +4,8 @@ import os
 import tempfile
 import threading
 
-from app.irc_bridge_store import IRCBridgeStore
-from app.irc_bridge_types import IRCChannelMapping, IRCServerConfig
+from app.irc.models import IRCChannelMapping, IRCServerConfig
+from app.irc.store import IRCBridgeStore
 
 
 def test_server_crud():

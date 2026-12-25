@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.web_activity import render_activity_overview_body, summarize_member_activity
+from app.web.activity import render_activity_overview_body, summarize_member_activity
 
 
 def _payload(channels):

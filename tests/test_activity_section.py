@@ -311,7 +311,7 @@ def test_the_around_index_is_not_hardcoded_any_more():
 
 
 def test_two_members_with_the_same_display_name_stay_separate():
-    from app.web_activity import summarize_member_activity
+    from app.web.activity import summarize_member_activity
 
     payload = {
         "ok": True,
@@ -343,7 +343,7 @@ def test_two_members_with_the_same_display_name_stay_separate():
 
 
 def test_the_top_list_comes_from_one_window_not_a_sum():
-    from app.web_activity import summarize_member_activity
+    from app.web.activity import summarize_member_activity
 
     payload = {
         "ok": True,
@@ -370,7 +370,7 @@ def test_the_top_list_comes_from_one_window_not_a_sum():
 
 
 def test_the_overview_needs_the_activity_permission():
-    from app.web_permissions import read_area_for_endpoint
+    from app.web.permissions import read_area_for_endpoint
 
     assert read_area_for_endpoint("activity_page") == "activity"
     assert read_area_for_endpoint("activity_options_page") == "activity"
@@ -391,7 +391,7 @@ def test_an_environment_only_option_is_shown_and_survives_a_save(tmp_path: Path,
 
 
 def test_the_forum_query_page_is_in_the_activity_area():
-    from app.web_permissions import read_area_for_endpoint
+    from app.web.permissions import read_area_for_endpoint
 
     # The forum reports live in their own area so a role scoped to Discord cannot read
     # them by holding `activity.read`.

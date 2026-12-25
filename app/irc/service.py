@@ -3,8 +3,8 @@ from __future__ import annotations
 import logging
 import threading
 
-from app.irc_bridge import IRCBridge
-from app.irc_bridge_store import IRCBridgeStore
+from app.irc.bridge import IRCBridge
+from app.irc.store import IRCBridgeStore
 
 logger = logging.getLogger(__name__)
 

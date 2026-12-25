@@ -9,7 +9,7 @@ from typing import Any
 
 from irc.bot import SingleServerIRCBot
 
-from app.irc_bridge_types import IRCServerConfig, get_bridge_state
+from app.irc.models import IRCServerConfig, get_bridge_state
 
 logger = logging.getLogger(__name__)
 

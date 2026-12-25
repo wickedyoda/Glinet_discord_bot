@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 import discord
 
-from app.moderation import BAD_WORD_ACTION_TIMEOUT, find_bad_word_match
+from app.moderation.core import BAD_WORD_ACTION_TIMEOUT, find_bad_word_match
 
 
 def build_bad_word_warning_message(

@@ -1,4 +1,4 @@
-from app.web_time import format_timestamp_display, parse_iso_datetime_utc
+from app.web.time_utils import format_timestamp_display, parse_iso_datetime_utc
 
 
 def test_parse_iso_datetime_utc_accepts_z_suffix():

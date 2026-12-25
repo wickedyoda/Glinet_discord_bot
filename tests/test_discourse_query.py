@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from app import discourse_query
-from app.discourse_query import build_discourse_query, normalize_filters
-from app.web_discourse_query import render_discourse_query_body
+from app.discourse import query as discourse_query
+from app.discourse.query import build_discourse_query, normalize_filters
+from app.web.discourse_query import render_discourse_query_body
 from tests.test_web_admin import _login, _make_app, _select_guild
 
 BASE_URL = "https://docker.example:8443"

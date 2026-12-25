@@ -11,7 +11,7 @@ import math
 
 import regex as _regex
 
-from app.automod import (
+from app.moderation.automod import (
     DEFAULT_BLOCKED_EXTENSIONS,
     DEFAULT_DUPLICATE_COUNT,
     DEFAULT_MAX_ATTACHMENT_MB,
@@ -23,7 +23,7 @@ from app.automod import (
     DEFAULT_WINDOW_SECONDS,
     MAX_PATTERN_LENGTH,
 )
-from app.escalation import DEFAULT_LADDER, parse_ladder
+from app.moderation.escalation import DEFAULT_LADDER, parse_ladder
 
 MAX_REGEX_RULES = 25
 

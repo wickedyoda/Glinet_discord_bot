@@ -66,8 +66,8 @@ class TestFreshdeskRoleIntegrationRemoved:
         "path",
         [BOT_PY, PERMS_PY, Path(__file__).resolve().parents[1] / "web_admin.py",
          Path(__file__).resolve().parents[1] / "app" / "freshdesk_api.py",
-         Path(__file__).resolve().parents[1] / "app" / "web_freshdesk_routes.py",
-         Path(__file__).resolve().parents[1] / "app" / "freshdesk_web_helpers.py"],
+         Path(__file__).resolve().parents[1] / "app" / "web" / "freshdesk_routes.py",
+         Path(__file__).resolve().parents[1] / "app" / "web" / "freshdesk_helpers.py"],
     )
     def test_no_freshdesk_role_env_vars(self, path):
         source = path.read_text(encoding="utf-8")

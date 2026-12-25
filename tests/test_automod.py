@@ -8,7 +8,7 @@ import threading
 import pytest
 
 import bot as bot_module
-from app.automod import (
+from app.moderation.automod import (
     ATTACHMENT,
     CAPS,
     DUPLICATE,
@@ -25,9 +25,9 @@ from app.automod import (
     evaluate,
     is_exempt,
 )
-from app.escalation import ACTION_BAN, ACTION_KICK, ACTION_TIMEOUT, decide, parse_ladder
-from app.raid_guard import RAID, YOUNG_ACCOUNT, JoinTracker, RaidConfig, evaluate_join
-from app.shared_bans import add_ban, get_ban, list_bans, remove_ban
+from app.moderation.escalation import ACTION_BAN, ACTION_KICK, ACTION_TIMEOUT, decide, parse_ladder
+from app.moderation.raid_guard import RAID, YOUNG_ACCOUNT, JoinTracker, RaidConfig, evaluate_join
+from app.moderation.shared_bans import add_ban, get_ban, list_bans, remove_ban
 
 GUILD = 1
 USER = 2
@@ -272,7 +272,7 @@ def test_the_new_tables_exist(db):
 
 
 def test_the_form_normalises_a_full_submission():
-    from app.automod_settings import normalize_automod
+    from app.moderation.automod_settings import normalize_automod
 
     config, errors = normalize_automod(
         {
@@ -302,21 +302,21 @@ def test_the_form_normalises_a_full_submission():
 
 
 def test_an_invalid_regex_is_refused_with_its_line_number():
-    from app.automod_settings import normalize_automod
+    from app.moderation.automod_settings import normalize_automod
 
     _, errors = normalize_automod({"regex_rules": "ok pattern\n([unclosed"})
     assert errors and "line 2" in errors[0]
 
 
 def test_quiet_hours_must_be_real_hours():
-    from app.automod_settings import normalize_automod
+    from app.moderation.automod_settings import normalize_automod
 
     _, errors = normalize_automod({"quiet_start_hour": "25", "quiet_end_hour": "6"})
     assert any("Quiet hours" in error for error in errors)
 
 
 def test_out_of_range_numbers_fall_back_to_defaults():
-    from app.automod_settings import normalize_automod
+    from app.moderation.automod_settings import normalize_automod
 
     config, errors = normalize_automod({"max_messages": "9999", "max_mentions": "0"})
     assert errors == []
@@ -325,14 +325,14 @@ def test_out_of_range_numbers_fall_back_to_defaults():
 
 
 def test_the_raid_form_rejects_a_non_numeric_role():
-    from app.automod_settings import normalize_raid
+    from app.moderation.automod_settings import normalize_raid
 
     _, errors = normalize_raid({"quarantine_role_id": "staff"})
     assert errors
 
 
 def test_the_ladder_must_increase():
-    from app.automod_settings import normalize_ladder
+    from app.moderation.automod_settings import normalize_ladder
 
     _, errors = normalize_ladder(
         {"ladder_timeout_strikes": "5", "ladder_kick_strikes": "3", "ladder_ban_strikes": "7"}
@@ -475,7 +475,7 @@ def test_url_userinfo_cannot_borrow_an_allowed_hostname():
 
 
 def test_a_nan_multiplier_is_not_a_setting():
-    from app.automod_settings import normalize_automod
+    from app.moderation.automod_settings import normalize_automod
 
     config, errors = normalize_automod({"quiet_multiplier": "nan"})
     assert errors == []
@@ -483,7 +483,7 @@ def test_a_nan_multiplier_is_not_a_setting():
 
 
 def test_a_pattern_is_not_truncated_into_invalidity():
-    from app.automod_settings import normalize_automod
+    from app.moderation.automod_settings import normalize_automod
 
     pattern = "[" + "a" * 199 + "]"
     _, errors = normalize_automod({"regex_rules": pattern})
@@ -491,7 +491,7 @@ def test_a_pattern_is_not_truncated_into_invalidity():
 
 
 def test_the_automod_page_is_writable():
-    from app.web_permissions import ENDPOINT_AREAS, READ_ENDPOINT_AREAS
+    from app.web.permissions import ENDPOINT_AREAS, READ_ENDPOINT_AREAS
 
     assert ENDPOINT_AREAS.get("automod_page") == "moderation"
     assert READ_ENDPOINT_AREAS.get("automod_page") == "moderation"

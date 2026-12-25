@@ -12,7 +12,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 import bot
-from app import discourse_stats
+from app.discourse import stats as discourse_stats
 
 NOW = datetime(2026, 11, 13, 12, 0, tzinfo=UTC)
 

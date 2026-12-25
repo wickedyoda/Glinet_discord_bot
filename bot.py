@@ -45,17 +45,7 @@ from app.http_client import get
 if TYPE_CHECKING:
     from app.tickets import TicketStore
 
-from app import discourse_stats
 from app.activity_options import parse_int_set as parse_member_activity_excluded_role_ids
-from app.automod import (
-    AutomodConfig,
-    MessageTracker,
-    RegexRule,
-)
-from app.automod import evaluate as evaluate_automod
-from app.automod import is_exempt as automod_is_exempt
-from app.automod import normalise_text as normalise_automod_text
-from app.automod_settings import normalize_automod, normalize_ladder, normalize_raid
 from app.beta_programs import (
     fetch_beta_testing_programs as fetch_beta_testing_programs_impl,
 )
@@ -66,14 +56,15 @@ from app.beta_programs import (
     serialize_beta_program_snapshot as serialize_beta_program_snapshot_impl,
 )
 from app.db_schema import initialize_database
-from app.discourse_announcements import (
+from app.discourse import stats as discourse_stats
+from app.discourse.announcements import (
     DEFAULT_FORUM_ANNOUNCEMENT_CATEGORY_PATH,
     fetch_announcement_category_html,
     load_announcement_seen_topic_ids,
     mark_announcement_topic_posted,
     parse_announcement_topics,
 )
-from app.discourse_api import (
+from app.discourse.api import (
     DiscourseApiError,
     DiscourseNotFoundError,
     DiscourseRateLimitError,
@@ -88,21 +79,17 @@ from app.discourse_api import (
     fetch_discourse_user,
     search_discourse_topics,
 )
-from app.discourse_integration import (
+from app.discourse.forum_monitor import (
+    FORUM_MONITOR_CATEGORIES,
+    search_forum,
+)
+from app.discourse.integration import (
     DISCOURSE_DEFAULT_FEATURES,
     DISCOURSE_FEATURE_SEARCH,
     normalize_discourse_override,
     parse_discourse_features,
 )
-from app.discourse_query import build_discourse_query
-from app.escalation import ACTION_BAN, ACTION_KICK, ACTION_TIMEOUT, parse_ladder
-from app.escalation import decide as decide_escalation
-from app.feed_web_callbacks import FeedWebCallbacks
-from app.forum_monitor import (
-    FORUM_MONITOR_CATEGORIES,
-    search_forum,
-)
-from app.forum_tag_web_callbacks import ForumTagWebCallbacks
+from app.discourse.query import build_discourse_query
 from app.freshdesk_api import (
     FreshdeskApiError,
     FreshdeskRateLimitError,
@@ -115,27 +102,11 @@ from app.freshdesk_api import (
 from app.guild_archive import GuildArchiveManager
 from app.guild_state import GuildStateManager
 from app.help_content import build_help_message_for_command as build_help_content_message_for_command
-from app.honeypot import (
-    HONEYPOT_ACTION_BAN,
-    HONEYPOT_ACTION_ROLE,
-    HONEYPOT_ACTION_SOFTBAN,
-    HONEYPOT_ACTION_TIMEOUT,
-    HONEYPOT_DEFAULT_ACTION,
-    HONEYPOT_DEFAULT_DELETE_MESSAGE_DAYS,
-    HONEYPOT_DEFAULT_JOIN_ACCOUNT_AGE_HOURS,
-    HONEYPOT_DEFAULT_TIMEOUT_HOURS,
-    clamp_honeypot_delete_message_days,
-    clamp_honeypot_join_account_age_hours,
-    clamp_honeypot_timeout_hours,
-    format_honeypot_join_guard_summary,
-    format_honeypot_summary,
-    normalize_honeypot_action,
-)
 from app.image_metadata import (
     detect_image_metadata,
 )
-from app.irc_bridge_service import IRCBridgeService
-from app.irc_bridge_types import IRCChannelMapping, IRCServerConfig
+from app.irc.models import IRCChannelMapping, IRCServerConfig
+from app.irc.service import IRCBridgeService
 from app.member_activity import MemberActivityManager
 from app.member_activity_backfill import (
     compute_missing_ranges as compute_member_activity_backfill_missing_ranges,
@@ -165,9 +136,41 @@ from app.member_links import (
     suggest_links,
     unlink_member,
 )
-from app.moderation_cases import cases_to_csv, query_cases
-from app.moderation_runtime import apply_bad_word_moderation as apply_bad_word_moderation_impl
-from app.moderation_tools import (
+from app.moderation.automod import (
+    AutomodConfig,
+    MessageTracker,
+    RegexRule,
+)
+from app.moderation.automod import evaluate as evaluate_automod
+from app.moderation.automod import is_exempt as automod_is_exempt
+from app.moderation.automod import normalise_text as normalise_automod_text
+from app.moderation.automod_settings import normalize_automod, normalize_ladder, normalize_raid
+from app.moderation.cases import cases_to_csv, query_cases
+from app.moderation.escalation import ACTION_BAN, ACTION_KICK, ACTION_TIMEOUT, parse_ladder
+from app.moderation.escalation import decide as decide_escalation
+from app.moderation.honeypot import (
+    HONEYPOT_ACTION_BAN,
+    HONEYPOT_ACTION_ROLE,
+    HONEYPOT_ACTION_SOFTBAN,
+    HONEYPOT_ACTION_TIMEOUT,
+    HONEYPOT_DEFAULT_ACTION,
+    HONEYPOT_DEFAULT_DELETE_MESSAGE_DAYS,
+    HONEYPOT_DEFAULT_JOIN_ACCOUNT_AGE_HOURS,
+    HONEYPOT_DEFAULT_TIMEOUT_HOURS,
+    clamp_honeypot_delete_message_days,
+    clamp_honeypot_join_account_age_hours,
+    clamp_honeypot_timeout_hours,
+    format_honeypot_join_guard_summary,
+    format_honeypot_summary,
+    normalize_honeypot_action,
+)
+from app.moderation.raid_guard import RAID, JoinTracker, RaidConfig, evaluate_join
+from app.moderation.runtime import apply_bad_word_moderation as apply_bad_word_moderation_impl
+from app.moderation.shared_bans import add_ban as add_shared_ban
+from app.moderation.shared_bans import get_ban as get_shared_ban
+from app.moderation.shared_bans import list_bans as list_shared_bans
+from app.moderation.shared_bans import remove_ban as remove_shared_ban
+from app.moderation.tools import (
     add_note,
     add_warning,
     build_history,
@@ -179,8 +182,6 @@ from app.moderation_tools import (
     list_warnings,
     update_case_reason,
 )
-from app.raid_guard import RAID, JoinTracker, RaidConfig, evaluate_join
-from app.reaction_role_web_callbacks import ReactionRolesWebCallbacks
 from app.reaction_roles import (
     delete_reaction_role_mapping as delete_reaction_role_mapping_impl,
 )
@@ -205,23 +206,18 @@ from app.reaction_roles import (
 from app.reaction_roles import (
     set_reaction_role_mapping_status as set_reaction_role_mapping_status_impl,
 )
-from app.reddit_api_client import (
+from app.reddit.api_client import (
     RedditApiError,
     RedditAuthError,
     RedditRateLimitError,
     is_reddit_oauth_configured,
     post_reddit_comment,
 )
-from app.role_access_web_callbacks import RoleAccessWebCallbacks
 from app.service_monitor import (
     format_service_monitor_transition_message,
     normalize_service_monitor_targets,
     run_service_monitor_check,
 )
-from app.shared_bans import add_ban as add_shared_ban
-from app.shared_bans import get_ban as get_shared_ban
-from app.shared_bans import list_bans as list_shared_bans
-from app.shared_bans import remove_ban as remove_shared_ban
 from app.translate import get_lang_for_flag, translate_text
 from app.translate_channels import AutoTranslateChannelStore
 from app.uptime_status import (
@@ -236,6 +232,10 @@ from app.uptime_status import (
 from app.uptime_status import (
     format_uptime_summary as format_uptime_summary_impl,
 )
+from app.web.feed_callbacks import FeedWebCallbacks
+from app.web.forum_tag_callbacks import ForumTagWebCallbacks
+from app.web.reaction_role_callbacks import ReactionRolesWebCallbacks
+from app.web.role_access_callbacks import RoleAccessWebCallbacks
 from app.welcome_messages import send_configured_welcome_messages as send_configured_welcome_messages_impl
 from app.youtube_monitor import YouTubeFeedError, build_youtube_feed_error
 from web_admin import start_web_admin_interface
@@ -12296,7 +12296,7 @@ async def check_forum_announcements_once():
 
 async def _forum_monitor_loop():
     """Background loop for forum post monitoring."""
-    from app.forum_monitor import check_new_posts
+    from app.discourse.forum_monitor import check_new_posts
 
     poll_interval = int(os.getenv("FORUM_POLL_INTERVAL_SECONDS", "300"))
     while True:
@@ -20311,7 +20311,7 @@ async def translate_channels_remove(
 # --------------------------------------------------------------------------- #
 #  Automod, raid protection, reports and appeals
 # --------------------------------------------------------------------------- #
-# The rules live in app/automod.py and app/raid_guard.py; this is the wiring: read the
+# The rules live in app/moderation/automod.py and app/moderation/raid_guard.py; this is the wiring: read the
 # per-guild config, decide, act, and record. Everything is off until a server turns it
 # on, so a fresh install behaves exactly as before.
 

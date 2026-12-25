@@ -11,7 +11,7 @@ import sqlite3
 
 import pytest
 
-from app.web_groups import (
+from app.web.groups import (
     OPERATOR_READS,
     OWNER_PERMISSIONS,
     assign_user,
@@ -24,7 +24,7 @@ from app.web_groups import (
     save_group,
     slugify,
 )
-from app.web_permissions import write_endpoints_for_permissions, write_endpoints_for_role
+from app.web.permissions import write_endpoints_for_permissions, write_endpoints_for_role
 
 
 @pytest.fixture()
@@ -318,7 +318,7 @@ def test_assignment_from_the_page_changes_the_accounts_standing(tmp_path):
 
 def test_a_pinned_group_only_sees_its_own_server(tmp_path):
     """Scope is stored per group, and an account must not out-select it."""
-    from app.web_groups import save_group as _save_group
+    from app.web.groups import save_group as _save_group
     app = _make_app(tmp_path)
     admin_client = app.test_client()
     _login(admin_client)
@@ -338,7 +338,7 @@ def test_a_pinned_group_only_sees_its_own_server(tmp_path):
             actor_permissions=frozenset({"members.read", "members.write"}),
         )
         assert created["ok"] is True
-        from app.web_groups import assign_user as _assign
+        from app.web.groups import assign_user as _assign
 
         assert _assign(conn, "pin@example.com", created["slug"])["ok"] is True
     finally:
@@ -353,7 +353,7 @@ def test_a_pinned_group_only_sees_its_own_server(tmp_path):
 
 
 def test_a_group_name_cannot_break_the_confirmation_dialog(tmp_path):
-    from app.web_permission_groups import render_permissions_body
+    from app.web.permission_groups import render_permissions_body
 
     hostile = {
         "slug": "hostile",

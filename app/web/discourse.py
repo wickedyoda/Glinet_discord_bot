@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from html import escape
 
-from app.discourse_integration import (
+from app.discourse.integration import (
     DISCOURSE_FEATURE_CATEGORIES,
     DISCOURSE_FEATURE_CREATE_TOPIC,
     DISCOURSE_FEATURE_OPTIONS,

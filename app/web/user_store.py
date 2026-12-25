@@ -204,7 +204,7 @@ def open_users_db(users_db_file: Path) -> sqlite3.Connection:
     # Groups are seeded and backfilled here so every reader (web GUI, tests, CLI)
     # sees the same table; the migration is idempotent.
     try:
-        from app.web_groups import ensure_groups_schema
+        from app.web.groups import ensure_groups_schema
 
         ensure_groups_schema(conn)
     except Exception:  # pragma: no cover - a broken groups table must not lock the GUI
@@ -306,7 +306,7 @@ def save_users(
                 if group_slug:
                     # The group is the source of truth; keep the legacy role/is_admin
                     # pair in step so the two can never disagree.
-                    from app.web_groups import SLUG_LEGACY_ROLES
+                    from app.web.groups import SLUG_LEGACY_ROLES
 
                     role = SLUG_LEGACY_ROLES.get(group_slug, "read_only")
                 is_admin = 1 if role == "admin" else 0

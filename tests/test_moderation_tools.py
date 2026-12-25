@@ -8,7 +8,7 @@ import threading
 import pytest
 
 import bot as bot_module
-from app.moderation_tools import (
+from app.moderation.tools import (
     add_note,
     add_warning,
     build_history,
@@ -157,7 +157,7 @@ def test_schema_upgrades_a_legacy_warnings_table(tmp_path, monkeypatch):
 
 
 def test_case_list_filters_by_status_and_member(db):
-    from app.moderation_cases import query_cases
+    from app.moderation.cases import query_cases
 
     first = add_warning(db, GUILD, USER, reason="active one", moderator="mod")
     second = add_warning(db, GUILD, USER, reason="cleared one", moderator="mod")
@@ -178,7 +178,7 @@ def test_case_list_filters_by_status_and_member(db):
 
 
 def test_case_list_rejects_a_nonsense_member_id(db):
-    from app.moderation_cases import query_cases
+    from app.moderation.cases import query_cases
 
     add_warning(db, GUILD, USER, reason="x", moderator="mod")
     db.commit()
@@ -189,7 +189,7 @@ def test_case_list_rejects_a_nonsense_member_id(db):
 
 
 def test_csv_export_has_a_header_and_one_row_per_case(db):
-    from app.moderation_cases import cases_to_csv, query_cases
+    from app.moderation.cases import cases_to_csv, query_cases
 
     add_warning(db, GUILD, USER, reason="spam, with a comma", moderator="mod#1")
     db.commit()
@@ -228,7 +228,7 @@ def test_the_cases_page_renders_and_exports(tmp_path):
     )
     conn.commit()
 
-    from app.moderation_cases import cases_to_csv, query_cases
+    from app.moderation.cases import cases_to_csv, query_cases
 
     def get_cases(guild_id, filters):
         return query_cases(conn, int(guild_id), filters)
@@ -259,7 +259,7 @@ def test_the_cases_page_renders_and_exports(tmp_path):
 
 
 def test_a_case_can_be_read_back_by_number(db):
-    from app.moderation_tools import get_case
+    from app.moderation.tools import get_case
 
     case_id = add_warning(db, GUILD, USER, reason="original", moderator="mod#1")
     db.commit()
@@ -273,7 +273,7 @@ def test_a_case_can_be_read_back_by_number(db):
 
 
 def test_editing_a_reason_keeps_the_original(db):
-    from app.moderation_tools import get_case, update_case_reason
+    from app.moderation.tools import get_case, update_case_reason
 
     case_id = add_warning(db, GUILD, USER, reason="was rude", moderator="mod#1")
     db.commit()
@@ -288,7 +288,7 @@ def test_editing_a_reason_keeps_the_original(db):
 
 
 def test_editing_a_missing_case_reports_failure(db):
-    from app.moderation_tools import update_case_reason
+    from app.moderation.tools import update_case_reason
 
     assert update_case_reason(db, GUILD, 424242, reason="x", editor="mod") is False
 
@@ -336,7 +336,7 @@ def test_history_finds_actions_stored_with_a_name_and_id(db):
 
 
 def test_csv_export_neutralises_spreadsheet_formulas(db):
-    from app.moderation_cases import cases_to_csv, query_cases
+    from app.moderation.cases import cases_to_csv, query_cases
 
     add_warning(db, GUILD, USER, reason="=HYPERLINK(\"http://evil\")", moderator="+mod")
     db.commit()
@@ -347,7 +347,7 @@ def test_csv_export_neutralises_spreadsheet_formulas(db):
 
 
 def test_the_date_range_includes_the_last_second_of_the_end_day(db):
-    from app.moderation_cases import query_cases
+    from app.moderation.cases import query_cases
 
     db.execute(
         "INSERT INTO moderation_warnings (guild_id, user_id, created_at, warning_type, reason, moderator, cleared_at, case_id) "

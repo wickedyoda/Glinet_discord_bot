@@ -6,12 +6,12 @@ from unittest.mock import AsyncMock, MagicMock, create_autospec
 import discord
 import pytest
 
-from app.reaction_role_web_callbacks import ReactionRolesWebCallbacks
 from app.reaction_roles import (
     normalize_reaction_role_emoji,
     normalize_reaction_role_message_id,
 )
-from app.web_reaction_roles import (
+from app.web.reaction_role_callbacks import ReactionRolesWebCallbacks
+from app.web.reaction_roles import (
     process_reaction_roles_submission,
     render_reaction_roles_body,
 )

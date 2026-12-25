@@ -6,7 +6,7 @@ import csv
 import io
 from datetime import UTC, datetime
 
-from app.web_discourse_export import (
+from app.web.discourse_export import (
     CSV_COLUMNS,
     build_discourse_activity_csv,
     build_discourse_activity_filename,
