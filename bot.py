@@ -6148,6 +6148,12 @@ def build_guild_settings_web_payload(guild_id: int | str | None = None):
     welcome_image_width = int(settings.get("welcome_image_width") or 0)
     welcome_image_height = int(settings.get("welcome_image_height") or 0)
     welcome_image_base64 = str(settings.get("welcome_image_base64") or "").strip()
+    bad_words_enabled = 1 if int(settings.get("bad_words_enabled") or 0) > 0 else 0
+    bad_words_list_json = str(settings.get("bad_words_list_json") or "[]")
+    bad_words_warning_window_hours = int(settings.get("bad_words_warning_window_hours") or 72)
+    bad_words_warning_threshold = int(settings.get("bad_words_warning_threshold") or 3)
+    bad_words_action = str(settings.get("bad_words_action") or "timeout").strip().lower() or "timeout"
+    bad_words_timeout_minutes = int(settings.get("bad_words_timeout_minutes") or 60)
     if welcome_image_base64 and (welcome_image_size_bytes <= 0 or welcome_image_width <= 0 or welcome_image_height <= 0):
         try:
             derived_metadata = detect_image_metadata(base64.b64decode(welcome_image_base64))
@@ -6167,6 +6173,12 @@ def build_guild_settings_web_payload(guild_id: int | str | None = None):
             "firmware_notify_channel_id": int(settings.get("firmware_notify_channel_id") or 0),
             "hi_channel_id": int(settings.get("hi_channel_id") or 0),
             "hi_channel_text": str(settings.get("hi_channel_text") or "Hi :)"),
+            "bad_words_enabled": bad_words_enabled,
+            "bad_words_list_json": bad_words_list_json,
+            "bad_words_warning_window_hours": bad_words_warning_window_hours,
+            "bad_words_warning_threshold": bad_words_warning_threshold,
+            "bad_words_action": bad_words_action,
+            "bad_words_timeout_minutes": bad_words_timeout_minutes,
             "firmware_monitor_enabled": int(settings.get("firmware_monitor_enabled", -1)),
             "reddit_feed_notify_enabled": int(settings.get("reddit_feed_notify_enabled", -1)),
             "youtube_notify_enabled": int(settings.get("youtube_notify_enabled", -1)),
@@ -6206,6 +6218,12 @@ def build_guild_settings_web_payload(guild_id: int | str | None = None):
             ),
             "hi_channel_id": get_effective_guild_setting(safe_guild_id, "hi_channel_id", 0),
             "hi_channel_text": str(settings.get("hi_channel_text") or "Hi :)"),
+            "bad_words_enabled": bad_words_enabled,
+            "bad_words_list_json": bad_words_list_json,
+            "bad_words_warning_window_hours": bad_words_warning_window_hours,
+            "bad_words_warning_threshold": bad_words_warning_threshold,
+            "bad_words_action": bad_words_action,
+            "bad_words_timeout_minutes": bad_words_timeout_minutes,
             "firmware_monitor_enabled": 1 if get_effective_guild_feature_enabled(
                 safe_guild_id,
                 "firmware_monitor_enabled",
