@@ -16,8 +16,8 @@ import pytest
 from bs4 import BeautifulSoup
 
 import bot
-from app.web_discourse_activity import render_discourse_activity_body
-from app.web_permissions import ADMIN_ONLY_PENDING_MAPPING
+from app.web.discourse_activity import render_discourse_activity_body
+from app.web.permissions import ADMIN_ONLY_PENDING_MAPPING
 from tests.test_web_admin import _login, _make_app, _select_guild
 
 BASE_URL = "https://docker.example:8443"

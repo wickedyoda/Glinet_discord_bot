@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from html import escape
 
-from app.automod_settings import ladder_for_form
+from app.moderation.automod_settings import ladder_for_form
 
 
 def _field(label: str, name: str, value, *, kind: str = "text", hint: str = "", minimum=None, maximum=None) -> str:

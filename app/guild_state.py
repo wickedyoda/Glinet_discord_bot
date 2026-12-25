@@ -6,7 +6,7 @@ import json
 import os
 from datetime import UTC, datetime, timedelta
 
-from app.discourse_integration import (
+from app.discourse.integration import (
     DISCOURSE_DEFAULT_FEATURES,
     normalize_discourse_base_url,
     normalize_discourse_override,

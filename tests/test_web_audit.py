@@ -1,4 +1,4 @@
-from app.web_audit import should_log_web_audit_event
+from app.web.audit import should_log_web_audit_event
 
 
 def test_should_log_web_audit_event_skips_anonymous_unknown_404():

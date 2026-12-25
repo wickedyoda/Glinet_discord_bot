@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.web_permissions import (
+from app.web.permissions import (
     ADMIN_ONLY_AREAS,
     ADMIN_ONLY_PENDING_MAPPING,
     AREAS,

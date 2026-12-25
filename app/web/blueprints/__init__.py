@@ -5,6 +5,6 @@ from `create_web_app`, so auth and settings keep one source of truth while the r
 bodies live somewhere a reader can find them.
 """
 
-from app.web_blueprints.liveness import build_liveness_blueprint
+from app.web.blueprints.liveness import build_liveness_blueprint
 
 __all__ = ["build_liveness_blueprint"]

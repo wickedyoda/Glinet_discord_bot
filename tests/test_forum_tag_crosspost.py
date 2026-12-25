@@ -17,14 +17,14 @@ import pytest
 import test_web_admin
 
 import bot
-from app.discourse_api import (
+from app.discourse.api import (
     DiscourseApiError,
     extract_discourse_topics,
     fetch_discourse_category_topics,
     fetch_discourse_tag_topics,
     fetch_discourse_tags,
 )
-from app.forum_tag_web_callbacks import ForumTagWebCallbacks
+from app.web.forum_tag_callbacks import ForumTagWebCallbacks
 
 _login_as = test_web_admin._login_as
 _select_guild = test_web_admin._select_guild
@@ -108,7 +108,7 @@ def test_fetch_discourse_tag_topics_uses_the_tag_endpoint():
     response.status_code = 200
     response.json.return_value = payload
 
-    with patch("app.discourse_api.requests.get", return_value=response) as get:
+    with patch("app.discourse.api.requests.get", return_value=response) as get:
         topics = fetch_discourse_tag_topics(
             base_url="https://forum.gl-inet.com",
             tag="KB",
@@ -396,7 +396,7 @@ def test_new_topic_is_cross_posted_with_body_and_link(forum_db):
 
 
 def test_rate_limit_is_recorded_as_an_error(forum_db):
-    from app.discourse_api import DiscourseRateLimitError
+    from app.discourse.api import DiscourseRateLimitError
 
     bot.create_forum_tag_subscription(123, "kb", 999, "admin@example.com")
     subscription = bot.list_forum_tag_subscriptions(guild_id=123)[0]
@@ -804,7 +804,7 @@ def test_failed_topic_fetch_leaves_the_topic_retryable(forum_db):
 
 
 def test_toggle_form_submits_the_next_enabled_state():
-    from app.web_forum_tags import render_forum_tags_body
+    from app.web.forum_tags import render_forum_tags_body
 
     enabled_row = render_forum_tags_body(
         guild_name="G",
@@ -879,7 +879,7 @@ def test_fetch_discourse_tags_parses_and_sorts():
     response.status_code = 200
     response.json.return_value = payload
 
-    with patch("app.discourse_api.requests.get", return_value=response) as get:
+    with patch("app.discourse.api.requests.get", return_value=response) as get:
         tags = fetch_discourse_tags(
             base_url="https://forum.gl-inet.com",
             timeout_seconds=15,
@@ -916,7 +916,7 @@ def test_fetch_forum_tag_options_survives_a_failure():
 
 
 def test_page_offers_a_dropdown_of_real_tags():
-    from app.web_forum_tags import render_forum_tags_body
+    from app.web.forum_tags import render_forum_tags_body
 
     html = render_forum_tags_body(
         guild_name="G",
@@ -945,7 +945,7 @@ def test_page_offers_a_dropdown_of_real_tags():
 
 
 def test_page_falls_back_to_text_input_when_tags_unavailable():
-    from app.web_forum_tags import render_forum_tags_body
+    from app.web.forum_tags import render_forum_tags_body
 
     html = render_forum_tags_body(
         guild_name="G",
@@ -1031,7 +1031,7 @@ def test_fetch_discourse_category_topics_reads_the_category_feed():
     response.status_code = 200
     response.json.return_value = payload
 
-    with patch("app.discourse_api.requests.get", return_value=response) as get:
+    with patch("app.discourse.api.requests.get", return_value=response) as get:
         topics = fetch_discourse_category_topics(
             base_url="https://forum.gl-inet.com",
             category_slug="announcement",
@@ -1108,7 +1108,7 @@ def test_category_subscription_is_cross_posted(forum_db):
 
 
 def test_category_picker_lists_categories():
-    from app.web_forum_tags import render_forum_tags_body
+    from app.web.forum_tags import render_forum_tags_body
 
     html = render_forum_tags_body(
         guild_name="G",
@@ -1139,7 +1139,7 @@ def test_category_feed_requests_creation_order():
     response.status_code = 200
     response.json.return_value = {"topic_list": {"topics": []}}
 
-    with patch("app.discourse_api.requests.get", return_value=response) as get:
+    with patch("app.discourse.api.requests.get", return_value=response) as get:
         fetch_discourse_category_topics(
             base_url="https://forum.gl-inet.com",
             category_slug="announcement",

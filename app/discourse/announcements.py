@@ -7,7 +7,7 @@ import requests
 
 # bs4 is imported lazily at the call site: it costs ~80ms and every user of it
 # is a scrape that runs on a schedule, never during startup.
-from app.discourse_api import (
+from app.discourse.api import (
     build_discourse_headers,
     clean_discourse_text,
 )

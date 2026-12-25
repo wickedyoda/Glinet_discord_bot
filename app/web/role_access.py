@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from html import escape
 
-from app.web_time import format_timestamp_display
+from app.web.time_utils import format_timestamp_display
 
 ROLE_ACCESS_STATUS_OPTIONS = (
     {"value": "active", "label": "Active"},

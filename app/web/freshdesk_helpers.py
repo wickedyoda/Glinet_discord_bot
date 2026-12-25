@@ -1,8 +1,8 @@
 """Web-side helpers for Freshdesk viewer rendering (read-only).
 
 Contains the HTML body builders and config normalizers used by
-``app/web_freshdesk_routes.py`` so that all Freshdesk web logic
-lives in one module — mirroring the ``app/web_discourse.py`` pattern.
+``app/web/freshdesk_routes.py`` so that all Freshdesk web logic
+lives in one module — mirroring the ``app/web/discourse.py`` pattern.
 """
 from __future__ import annotations
 

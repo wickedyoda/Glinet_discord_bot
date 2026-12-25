@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from html import escape
 
-from app.moderation import (
+from app.moderation.core import (
     BAD_WORD_ACTION_OPTIONS,
     BAD_WORD_ACTION_TIMEOUT,
     BAD_WORD_THRESHOLD_OPTIONS,

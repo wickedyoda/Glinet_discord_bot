@@ -5,7 +5,7 @@ import threading
 from datetime import UTC, datetime
 from typing import Any
 
-from app.irc_bridge_types import IRCChannelMapping, IRCServerConfig
+from app.irc.models import IRCChannelMapping, IRCServerConfig
 
 
 class IRCBridgeStore:

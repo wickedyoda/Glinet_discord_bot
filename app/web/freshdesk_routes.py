@@ -24,7 +24,7 @@ from app.freshdesk_api import (
     list_freshdesk_solution_categories,
     search_freshdesk_tickets,
 )
-from app.freshdesk_web_helpers import render_freshdesk_viewer_body
+from app.web.freshdesk_helpers import render_freshdesk_viewer_body
 
 logger = logging.getLogger("invite_bot.freshdesk_viewer")
 

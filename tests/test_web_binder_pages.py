@@ -278,7 +278,7 @@ def test_account_page_does_not_promise_session_revocation(tmp_path: Path):
 def _make_members_only_group(tmp_path, email: str) -> None:
     import sqlite3
 
-    from app.web_groups import assign_user, save_group
+    from app.web.groups import assign_user, save_group
 
     conn = sqlite3.connect(str(tmp_path / "bot_data.db"))
     conn.row_factory = sqlite3.Row

@@ -1,4 +1,4 @@
-from app.discourse_api import build_discourse_headers, clean_discourse_text, extract_discourse_topics
+from app.discourse.api import build_discourse_headers, clean_discourse_text, extract_discourse_topics
 
 
 def test_build_discourse_headers_includes_optional_auth_values():

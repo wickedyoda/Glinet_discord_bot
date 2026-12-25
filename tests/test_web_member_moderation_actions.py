@@ -5,7 +5,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from app.web_members import (  # noqa: E402
+from app.web.members import (  # noqa: E402
     process_member_action_submission,
     render_member_history_card,
     render_members_body,

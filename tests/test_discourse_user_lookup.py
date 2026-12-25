@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from app.discourse_api import (
+from app.discourse.api import (
     DiscourseApiError,
     DiscourseNotFoundError,
     DiscourseRateLimitError,
@@ -52,7 +52,7 @@ def _call(username="AdamK"):
 
 
 def test_fetch_discourse_user_returns_the_profile_fields_register_needs():
-    with patch("app.discourse_api.requests.get", return_value=_response(200, PROFILE)) as get:
+    with patch("app.discourse.api.requests.get", return_value=_response(200, PROFILE)) as get:
         profile = _call()
 
     assert profile["id"] == 11919
@@ -73,32 +73,32 @@ def test_fetch_discourse_user_returns_the_profile_fields_register_needs():
 
 
 def test_fetch_discourse_user_accepts_an_at_prefixed_handle():
-    with patch("app.discourse_api.requests.get", return_value=_response(200, PROFILE)) as get:
+    with patch("app.discourse.api.requests.get", return_value=_response(200, PROFILE)) as get:
         _call("@AdamK")
 
     assert get.call_args.args[0].endswith("/u/AdamK.json")
 
 
 def test_missing_account_raises_not_found():
-    with patch("app.discourse_api.requests.get", return_value=_response(404, {"errors": ["not found"]})):
+    with patch("app.discourse.api.requests.get", return_value=_response(404, {"errors": ["not found"]})):
         with pytest.raises(DiscourseNotFoundError):
             _call("ghost-user")
 
 
 def test_200_without_a_user_object_is_treated_as_not_found():
-    with patch("app.discourse_api.requests.get", return_value=_response(200, {"users": []})):
+    with patch("app.discourse.api.requests.get", return_value=_response(200, {"users": []})):
         with pytest.raises(DiscourseNotFoundError):
             _call("ghost-user")
 
 
 def test_rate_limit_has_its_own_exception():
-    with patch("app.discourse_api.requests.get", return_value=_response(429)):
+    with patch("app.discourse.api.requests.get", return_value=_response(429)):
         with pytest.raises(DiscourseRateLimitError):
             _call()
 
 
 def test_server_error_raises_the_generic_api_error():
-    with patch("app.discourse_api.requests.get", return_value=_response(503)):
+    with patch("app.discourse.api.requests.get", return_value=_response(503)):
         with pytest.raises(DiscourseApiError) as excinfo:
             _call()
 

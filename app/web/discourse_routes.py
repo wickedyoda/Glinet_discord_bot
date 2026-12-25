@@ -15,13 +15,13 @@ from html import escape
 
 from flask import Blueprint, jsonify, request
 
-from app.discourse_api import (
+from app.discourse.api import (
     DiscourseApiError,
     DiscourseRateLimitError,
     fetch_discourse_categories,
     search_discourse_topics,
 )
-from app.web_discourse import (
+from app.web.discourse import (
     build_discourse_config_from_settings,
     render_discourse_viewer_body,
 )

@@ -1,4 +1,4 @@
-from app.moderation import find_bad_word_match, parse_bad_word_list, serialize_bad_word_list
+from app.moderation.core import find_bad_word_match, parse_bad_word_list, serialize_bad_word_list
 
 
 def test_parse_bad_word_list_deduplicates_and_normalizes_lines():

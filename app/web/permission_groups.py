@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from html import escape
 
-from app.web_permissions import AREAS
+from app.web.permissions import AREAS
 
 _SCOPE_LABELS = {
     "all": "Any selected server",
