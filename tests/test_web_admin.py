@@ -2925,6 +2925,39 @@ def test_moderation_page_renders_controls_and_saves_settings(tmp_path: Path):
     assert b"180 minute(s)" in response.data
 
 
+def test_build_guild_settings_payload_includes_bad_word_settings(monkeypatch):
+    settings = {
+        "bad_words_enabled": 1,
+        "bad_words_list_json": '["badword", "other phrase"]',
+        "bad_words_warning_window_hours": 48,
+        "bad_words_warning_threshold": 4,
+        "bad_words_action": "warn_only",
+        "bad_words_timeout_minutes": 180,
+    }
+    monkeypatch.setattr(bot, "load_guild_settings", lambda guild_id: dict(settings))
+    monkeypatch.setattr(
+        bot,
+        "get_effective_guild_setting",
+        lambda guild_id, key, fallback_value=0: settings.get(key, fallback_value),
+    )
+    monkeypatch.setattr(
+        bot,
+        "get_effective_guild_feature_enabled",
+        lambda guild_id, key, fallback_value=False: bool(settings.get(key, fallback_value)),
+    )
+    monkeypatch.setattr(bot, "resolve_discourse_forum_settings", lambda guild_id: {})
+
+    payload = bot.build_guild_settings_web_payload("1234567890")
+
+    for section in ("settings", "effective"):
+        assert payload[section]["bad_words_enabled"] == 1
+        assert payload[section]["bad_words_list_json"] == '["badword", "other phrase"]'
+        assert payload[section]["bad_words_warning_window_hours"] == 48
+        assert payload[section]["bad_words_warning_threshold"] == 4
+        assert payload[section]["bad_words_action"] == "warn_only"
+        assert payload[section]["bad_words_timeout_minutes"] == 180
+
+
 def test_honeypot_page_renders_controls_and_saves_settings(tmp_path: Path):
     app = _make_app(tmp_path)
     client = app.test_client()

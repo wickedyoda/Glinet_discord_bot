@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## [2026-12-25] - Bad Word Filter Settings Persist in Web Admin
+
+### Fixed
+- `build_guild_settings_web_payload()` did not include the bad-word settings
+  (`bad_words_enabled`, `bad_words_list_json`, window, threshold, action, and
+  timeout) in either `settings` or `effective`. The moderation page therefore
+  rendered the filter as disabled with a blank words box even after saving.
+- Added a regression test covering the real web payload builder.
+- Full suite: 987 passed.
+
 ## [2026-12-25] - Organize `app/` into Domain Subpackages
 
 ### Changed
