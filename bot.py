@@ -213,6 +213,18 @@ from app.reddit.api_client import (
     is_reddit_oauth_configured,
     post_reddit_comment,
 )
+from app.reminders import (
+    cancel_reminder,
+    create_reminder,
+    deactivate_reminder,
+    due_reminders,
+    format_utc,
+    list_reminders,
+    mark_reminder_delivered,
+    next_repeat_due,
+    parse_reminder_when,
+    parse_utc,
+)
 from app.service_monitor import (
     format_service_monitor_transition_message,
     normalize_service_monitor_targets,
@@ -1287,6 +1299,7 @@ COMMAND_PERMISSION_DEFAULTS = {
     "expand": COMMAND_PERMISSION_DEFAULT_POLICY_PUBLIC,
     "uptime": COMMAND_PERMISSION_DEFAULT_POLICY_PUBLIC,
     "stats": COMMAND_PERMISSION_DEFAULT_POLICY_PUBLIC,
+    "reminder": COMMAND_PERMISSION_DEFAULT_POLICY_PUBLIC,
     "tag_commands": COMMAND_PERMISSION_DEFAULT_POLICY_PUBLIC,
     "ticket": COMMAND_PERMISSION_DEFAULT_POLICY_MODERATOR_IDS,
     "ticket_stats": COMMAND_PERMISSION_DEFAULT_POLICY_MODERATOR_IDS,
@@ -1486,6 +1499,10 @@ COMMAND_PERMISSION_METADATA = {
     "stats": {
         "label": "/stats",
         "description": "Show your private member activity stats.",
+    },
+    "reminder": {
+        "label": "/reminder",
+        "description": "Create, list, or cancel personal reminders.",
     },
     "tag_commands": {
         "label": "/tag",
@@ -1782,6 +1799,7 @@ forum_monitor_task = None
 service_monitor_task = None
 uptime_status_monitor_task = None
 member_activity_backfill_task = None
+reminder_task = None
 feed_web_callbacks = None
 forum_tag_web_callbacks = None
 role_access_web_callbacks = None
@@ -13935,6 +13953,7 @@ async def on_ready():
     global service_monitor_task
     global uptime_status_monitor_task
     global member_activity_backfill_task
+    global reminder_task
     global auto_translate_channel_store
     install_asyncio_exception_logging(asyncio.get_running_loop())
     if auto_translate_channel_store is None:
@@ -13999,6 +14018,8 @@ async def on_ready():
             member_activity_backfill_job(),
             name="member_activity_backfill",
         )
+    if reminder_task is None or reminder_task.done():
+        reminder_task = asyncio.create_task(reminder_delivery_loop(), name="reminder_delivery")
     try:
         asyncio.create_task(get_irc_bridge_service(bot).start(), name="irc_bridge")
         logger.info("IRC bridge scheduled for startup")
@@ -20838,6 +20859,112 @@ async def _dm_member(member: discord.Member, text: str) -> bool:
         return False
 
 
+async def deliver_reminder(reminder: dict) -> bool:
+    """Send one due reminder and advance its repeat schedule."""
+    reminder_id = int(reminder.get("id") or 0)
+    message = str(reminder.get("message") or "")[:1800]
+    user_id = int(reminder.get("user_id") or 0)
+    deliver_dm = bool(int(reminder.get("deliver_dm") or 0))
+    sent_at = discord.utils.utcnow()
+    permanent_target_failure = False
+
+    if deliver_dm:
+        target = bot.get_user(user_id)
+        if target is None:
+            try:
+                target = await bot.fetch_user(user_id)
+            except (discord.NotFound, discord.Forbidden):
+                target = None
+                permanent_target_failure = True
+            except discord.HTTPException as exc:
+                logger.warning(
+                    "Reminder %s will retry after user lookup failed: %s",
+                    reminder_id,
+                    type(exc).__name__,
+                )
+                return False
+        content = f"⏰ **Reminder:** {message}"
+        allowed_mentions = discord.AllowedMentions.none()
+    else:
+        channel_id = int(reminder.get("channel_id") or 0)
+        target = bot.get_channel(channel_id)
+        if target is None:
+            try:
+                target = await bot.fetch_channel(channel_id)
+            except (discord.NotFound, discord.Forbidden):
+                target = None
+                permanent_target_failure = True
+            except discord.HTTPException as exc:
+                logger.warning(
+                    "Reminder %s will retry after channel lookup failed: %s",
+                    reminder_id,
+                    type(exc).__name__,
+                )
+                return False
+        content = f"<@{user_id}> ⏰ **Reminder:** {message}"
+        allowed_mentions = discord.AllowedMentions(
+            users=[discord.Object(id=user_id)],
+            roles=False,
+            everyone=False,
+        )
+
+    send = getattr(target, "send", None)
+    if target is None or not callable(send):
+        logger.warning("Reminder %s dropped: delivery target %s unavailable", reminder_id, user_id)
+        with with_db(commit=True) as conn:
+            if permanent_target_failure:
+                deactivate_reminder(conn, reminder_id)
+        return False
+
+    try:
+        await send(content, allowed_mentions=allowed_mentions)
+    except (discord.NotFound, discord.Forbidden, AttributeError) as exc:
+        logger.warning(
+            "Reminder %s could not be delivered to %s: %s",
+            reminder_id,
+            user_id,
+            type(exc).__name__,
+        )
+        with with_db(commit=True) as conn:
+            deactivate_reminder(conn, reminder_id)
+        return False
+    except discord.HTTPException as exc:
+        logger.warning(
+            "Reminder %s will retry after delivery failed: %s",
+            reminder_id,
+            type(exc).__name__,
+        )
+        return False
+
+    next_due = next_repeat_due(
+        str(reminder.get("due_at") or ""),
+        str(reminder.get("repeat_interval") or "once"),
+        now=sent_at,
+    )
+    with with_db(commit=True) as conn:
+        mark_reminder_delivered(conn, reminder_id, sent_at=sent_at, next_due_at=next_due)
+    logger.info("Reminder %s delivered to user %s (repeat=%s)", reminder_id, user_id, reminder.get("repeat_interval"))
+    return True
+
+
+async def reminder_delivery_loop():
+    await bot.wait_until_ready()
+    while True:
+        try:
+            with with_db() as conn:
+                due = due_reminders(conn)
+            for reminder in due:
+                try:
+                    await deliver_reminder(reminder)
+                except Exception:
+                    logger.exception("Failed delivering reminder %s", reminder.get("id"))
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Reminder delivery loop failed")
+        await asyncio.sleep(30)
+
+
 @tree.command(name="warn", description="Record a warning against a member")
 @app_commands.describe(member="Member to warn", reason="Why, in one line")
 async def warn_slash(interaction: discord.Interaction, member: discord.Member, reason: str):
@@ -21071,6 +21198,154 @@ async def modqueue_slash(interaction: discord.Interaction):
     if not reports and not appeals:
         lines.append("\nNo open reports or appeals.")
     await interaction.response.send_message("\n".join(lines)[:1900], ephemeral=True)
+
+
+reminder_group = app_commands.Group(
+    name="reminder",
+    description="Create and manage personal reminders.",
+)
+
+
+@reminder_group.command(name="create", description="Create a personal reminder.")
+@app_commands.describe(
+    message="What to remind you about (up to 500 characters)",
+    when="When: 10m, 2h, 1d, 1w, or a UTC date/time like 2026-12-31 18:00",
+    repeat="Repeat schedule",
+    channel="Channel to post in; defaults to this channel",
+    dm="Send the reminder as a DM instead",
+)
+@app_commands.choices(
+    repeat=[
+        app_commands.Choice(name="Once", value="once"),
+        app_commands.Choice(name="Daily", value="daily"),
+        app_commands.Choice(name="Weekly", value="weekly"),
+    ]
+)
+async def reminder_create_command(
+    interaction: discord.Interaction,
+    message: str,
+    when: str,
+    repeat: str = "once",
+    channel: discord.TextChannel | None = None,
+    dm: bool = False,
+):
+    if not await ensure_interaction_command_access(interaction, "reminder"):
+        return
+    message_text = str(message or "").strip()
+    if not message_text:
+        await interaction.response.send_message("❌ A reminder message cannot be empty.", ephemeral=True)
+        return
+    if len(message_text) > 500:
+        await interaction.response.send_message(
+            "❌ Keep the reminder message under 500 characters.", ephemeral=True
+        )
+        return
+    try:
+        due_at = parse_reminder_when(when)
+    except ValueError as exc:
+        await interaction.response.send_message(f"❌ {exc}", ephemeral=True)
+        return
+
+    deliver_dm = bool(dm or interaction.guild is None)
+    if deliver_dm:
+        channel_id = 0
+    elif channel is not None:
+        channel_id = channel.id
+    else:
+        channel_id = int(getattr(interaction.channel, "id", 0) or 0)
+        if not channel_id:
+            await interaction.response.send_message(
+                "❌ Pick a channel, or set `dm` to receive it as a direct message.", ephemeral=True
+            )
+            return
+
+    with with_db(commit=True) as conn:
+        reminder_id = create_reminder(
+            conn,
+            guild_id=int(interaction.guild_id or 0),
+            channel_id=channel_id,
+            user_id=interaction.user.id,
+            message=message_text,
+            due_at=format_utc(due_at),
+            repeat=repeat,
+            deliver_dm=deliver_dm,
+        )
+
+    timestamp = int(due_at.timestamp())
+    destination = "a DM" if deliver_dm else f"<#{channel_id}>"
+    repeat_label = "" if repeat == "once" else f" · repeating {repeat}"
+    await interaction.response.send_message(
+        f"⏰ Reminder **#{reminder_id}** set for <t:{timestamp}:f> (<t:{timestamp}:R>) — "
+        f"{destination}{repeat_label}.\nUse `/reminder list` to view it or `/reminder cancel` to remove it.",
+        ephemeral=True,
+    )
+
+
+@reminder_group.command(name="list", description="List your active reminders.")
+@app_commands.describe(page="Page number (10 reminders per page)")
+async def reminder_list_command(interaction: discord.Interaction, page: int = 1):
+    if not await ensure_interaction_command_access(interaction, "reminder"):
+        return
+    if page < 1:
+        await interaction.response.send_message("❌ Page must be 1 or greater.", ephemeral=True)
+        return
+    with with_db() as conn:
+        rows = list_reminders(
+            conn,
+            int(interaction.guild_id or 0),
+            interaction.user.id,
+        )
+    if not rows:
+        await interaction.response.send_message("ℹ️ You have no active reminders.", ephemeral=True)
+        return
+
+    page_size = 10
+    total = len(rows)
+    start = (page - 1) * page_size
+    if start >= total:
+        last_page = (total + page_size - 1) // page_size
+        await interaction.response.send_message(
+            f"❌ Page {page} is empty. You have {total} active reminder(s); the last page is {last_page}.",
+            ephemeral=True,
+        )
+        return
+    page_rows = rows[start : start + page_size]
+    lines = [f"**Your active reminders (page {page}/{(total + page_size - 1) // page_size}; {total} total)**"]
+    for row in page_rows:
+        due_moment = parse_utc(row["due_at"])
+        timestamp = int(due_moment.timestamp())
+        target = "DM" if int(row.get("deliver_dm") or 0) else f"<#{int(row.get('channel_id') or 0)}>"
+        repeat_label = f" · {row.get('repeat_interval')}" if row.get("repeat_interval") != "once" else ""
+        lines.append(
+            f"• `#{row['id']}` <t:{timestamp}:f> (<t:{timestamp}:R>) — "
+            f"{str(row.get('message') or '')[:100]} — {target}{repeat_label}"
+        )
+    if start + len(page_rows) < total:
+        lines.append(f"\nNext page: `/reminder list page:{page + 1}`")
+    await interaction.response.send_message("\n".join(lines), ephemeral=True)
+
+
+@reminder_group.command(name="cancel", description="Cancel one of your reminders.")
+@app_commands.describe(reminder_id="Reminder ID from /reminder list")
+async def reminder_cancel_command(interaction: discord.Interaction, reminder_id: int):
+    if not await ensure_interaction_command_access(interaction, "reminder"):
+        return
+    with with_db(commit=True) as conn:
+        cancelled = cancel_reminder(
+            conn,
+            reminder_id,
+            int(interaction.guild_id or 0),
+            interaction.user.id,
+        )
+    if not cancelled:
+        await interaction.response.send_message(
+            f"❌ Reminder #{reminder_id} was not found in your active reminders.", ephemeral=True
+        )
+        return
+    await interaction.response.send_message(f"✅ Reminder #{reminder_id} cancelled.", ephemeral=True)
+
+
+tree.add_command(reminder_group)
 
 
 @tree.command(name="history", description="Warnings, notes and actions for a member")
