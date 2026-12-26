@@ -42,7 +42,7 @@ def test_parse_relative_and_absolute_reminder_times():
 
 @pytest.mark.parametrize(
     "value",
-    ["", "soon", "0m", "2026-12-25 11:59", "400d"],
+    ["", "soon", "0m", "2026-12-25 11:59", "400d", "999999999999999999999999999999999999999999s"],
 )
 def test_parse_reminder_when_rejects_bad_or_past_values(value):
     now = datetime(2026, 12, 25, 12, 0, tzinfo=UTC)
@@ -112,6 +112,28 @@ def test_reminder_once_delivery_deactivates_and_repeat_advances():
     assert len(rows) == 1
     assert rows[0]["due_at"] == next_due
     assert rows[0]["active"] == 1
+
+
+def test_mark_delivery_does_not_reactivate_a_cancelled_reminder():
+    conn = make_conn()
+    due = datetime(2026, 12, 25, 12, 5, tzinfo=UTC)
+    reminder_id = create_reminder(
+        conn,
+        guild_id=123,
+        channel_id=456,
+        user_id=789,
+        message="Cancelled before send update",
+        due_at=format_utc(due),
+        repeat="daily",
+    )
+    assert cancel_reminder(conn, reminder_id, 123, 789) is True
+    assert mark_reminder_delivered(
+        conn,
+        reminder_id,
+        sent_at=due,
+        next_due_at=format_utc(due + timedelta(days=1)),
+    ) is False
+    assert list_reminders(conn, 123, 789) == []
 
 
 def test_repeat_schedule_skips_missed_intervals():

@@ -8,6 +8,11 @@ All notable changes to this project are documented in this file.
 - `/reminder` slash command group with `create`, `list`, and `cancel` subcommands.
 - `create` options: `message`, `when` (relative like `10m`/`2h`/`1d`/`1w` or UTC
   date/time), `repeat` (once/daily/weekly), `channel`, and `dm`.
+- `list` accepts an optional `page` number and shows 10 reminders per page so every
+  active reminder remains discoverable and cancellable.
+- Reminder delivery keeps cancellations in force, restricts channel mentions to the
+  reminder owner, retries transient Discord API failures, and only deactivates on
+  permanent target failures.
 - `reminders` table with due/user indexes and a 30-second delivery loop in the bot.
 - Reminder delivery supports channel posts with an allowed user ping, DMs, repeating
   schedules, and automatic deactivation when a target is unavailable.

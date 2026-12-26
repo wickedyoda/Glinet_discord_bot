@@ -20866,14 +20866,23 @@ async def deliver_reminder(reminder: dict) -> bool:
     user_id = int(reminder.get("user_id") or 0)
     deliver_dm = bool(int(reminder.get("deliver_dm") or 0))
     sent_at = discord.utils.utcnow()
+    permanent_target_failure = False
 
     if deliver_dm:
         target = bot.get_user(user_id)
         if target is None:
             try:
                 target = await bot.fetch_user(user_id)
-            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+            except (discord.NotFound, discord.Forbidden):
                 target = None
+                permanent_target_failure = True
+            except discord.HTTPException as exc:
+                logger.warning(
+                    "Reminder %s will retry after user lookup failed: %s",
+                    reminder_id,
+                    type(exc).__name__,
+                )
+                return False
         content = f"⏰ **Reminder:** {message}"
         allowed_mentions = discord.AllowedMentions.none()
     else:
@@ -20882,21 +20891,34 @@ async def deliver_reminder(reminder: dict) -> bool:
         if target is None:
             try:
                 target = await bot.fetch_channel(channel_id)
-            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+            except (discord.NotFound, discord.Forbidden):
                 target = None
+                permanent_target_failure = True
+            except discord.HTTPException as exc:
+                logger.warning(
+                    "Reminder %s will retry after channel lookup failed: %s",
+                    reminder_id,
+                    type(exc).__name__,
+                )
+                return False
         content = f"<@{user_id}> ⏰ **Reminder:** {message}"
-        allowed_mentions = discord.AllowedMentions(users=True, roles=False, everyone=False)
+        allowed_mentions = discord.AllowedMentions(
+            users=[discord.Object(id=user_id)],
+            roles=False,
+            everyone=False,
+        )
 
     send = getattr(target, "send", None)
     if target is None or not callable(send):
         logger.warning("Reminder %s dropped: delivery target %s unavailable", reminder_id, user_id)
         with with_db(commit=True) as conn:
-            deactivate_reminder(conn, reminder_id)
+            if permanent_target_failure:
+                deactivate_reminder(conn, reminder_id)
         return False
 
     try:
         await send(content, allowed_mentions=allowed_mentions)
-    except (discord.Forbidden, discord.HTTPException, AttributeError) as exc:
+    except (discord.NotFound, discord.Forbidden, AttributeError) as exc:
         logger.warning(
             "Reminder %s could not be delivered to %s: %s",
             reminder_id,
@@ -20905,6 +20927,13 @@ async def deliver_reminder(reminder: dict) -> bool:
         )
         with with_db(commit=True) as conn:
             deactivate_reminder(conn, reminder_id)
+        return False
+    except discord.HTTPException as exc:
+        logger.warning(
+            "Reminder %s will retry after delivery failed: %s",
+            reminder_id,
+            type(exc).__name__,
+        )
         return False
 
     next_due = next_repeat_due(
@@ -21253,8 +21282,12 @@ async def reminder_create_command(
 
 
 @reminder_group.command(name="list", description="List your active reminders.")
-async def reminder_list_command(interaction: discord.Interaction):
+@app_commands.describe(page="Page number (10 reminders per page)")
+async def reminder_list_command(interaction: discord.Interaction, page: int = 1):
     if not await ensure_interaction_command_access(interaction, "reminder"):
+        return
+    if page < 1:
+        await interaction.response.send_message("❌ Page must be 1 or greater.", ephemeral=True)
         return
     with with_db() as conn:
         rows = list_reminders(
@@ -21266,8 +21299,19 @@ async def reminder_list_command(interaction: discord.Interaction):
         await interaction.response.send_message("ℹ️ You have no active reminders.", ephemeral=True)
         return
 
-    lines = [f"**Your active reminders ({len(rows)})**"]
-    for row in rows[:20]:
+    page_size = 10
+    total = len(rows)
+    start = (page - 1) * page_size
+    if start >= total:
+        last_page = (total + page_size - 1) // page_size
+        await interaction.response.send_message(
+            f"❌ Page {page} is empty. You have {total} active reminder(s); the last page is {last_page}.",
+            ephemeral=True,
+        )
+        return
+    page_rows = rows[start : start + page_size]
+    lines = [f"**Your active reminders (page {page}/{(total + page_size - 1) // page_size}; {total} total)**"]
+    for row in page_rows:
         due_moment = parse_utc(row["due_at"])
         timestamp = int(due_moment.timestamp())
         target = "DM" if int(row.get("deliver_dm") or 0) else f"<#{int(row.get('channel_id') or 0)}>"
@@ -21276,7 +21320,9 @@ async def reminder_list_command(interaction: discord.Interaction):
             f"• `#{row['id']}` <t:{timestamp}:f> (<t:{timestamp}:R>) — "
             f"{str(row.get('message') or '')[:100]} — {target}{repeat_label}"
         )
-    await interaction.response.send_message("\n".join(lines)[:1900], ephemeral=True)
+    if start + len(page_rows) < total:
+        lines.append(f"\nNext page: `/reminder list page:{page + 1}`")
+    await interaction.response.send_message("\n".join(lines), ephemeral=True)
 
 
 @reminder_group.command(name="cancel", description="Cancel one of your reminders.")

@@ -86,7 +86,10 @@ def parse_reminder_when(raw_value: str, *, now: datetime | None = None) -> datet
     if match:
         amount = int(match.group(1))
         unit = _UNIT_ALIASES[match.group(2).lower()]
-        delta = timedelta(seconds=amount * _UNIT_SECONDS[unit])
+        try:
+            delta = timedelta(seconds=amount * _UNIT_SECONDS[unit])
+        except OverflowError as exc:
+            raise ValueError("Reminders can be at most 1 year ahead.") from exc
         if delta < MIN_REMINDER_AHEAD:
             raise ValueError("The reminder time must be in the future.")
         if delta > MAX_REMINDER_AHEAD:
@@ -228,23 +231,24 @@ def mark_reminder_delivered(
     *,
     sent_at: datetime | None = None,
     next_due_at: str | None = None,
-) -> None:
+) -> bool:
     current = sent_at or utc_now()
     sent_iso = format_utc(current)
     if next_due_at:
-        conn.execute(
+        cursor = conn.execute(
             """
             UPDATE reminders
             SET due_at = ?, sent_at = ?, active = 1
-            WHERE id = ?
+            WHERE id = ? AND active = 1
             """,
             (format_utc(parse_utc(next_due_at)), sent_iso, int(reminder_id)),
         )
     else:
-        conn.execute(
-            "UPDATE reminders SET sent_at = ?, active = 0 WHERE id = ?",
+        cursor = conn.execute(
+            "UPDATE reminders SET sent_at = ?, active = 0 WHERE id = ? AND active = 1",
             (sent_iso, int(reminder_id)),
         )
+    return cursor.rowcount > 0
 
 
 def deactivate_reminder(conn, reminder_id: int) -> None:
