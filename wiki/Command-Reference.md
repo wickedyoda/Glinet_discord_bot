@@ -121,6 +121,9 @@ resolvable `FRESHDESK_TICKET_TARGET_CHANNEL_ID`.
 | `/expand` | Slash | Member/Public | shortened URL or code | Expands a shortened URL |
 | `/uptime` | Slash | Member/Public | none | Reads the configured uptime/status summary when enabled |
 | `/stats` | Slash | Member/Public | none | Sends your private member-activity summary for last 90 days, last 30 days, last 7 days, and last 24 hours |
+| `/reminder create` | Slash | Member/Public | `message`, `when`, `repeat`, `channel`, `dm` | Creates a personal reminder; `when` accepts `10m`, `2h`, `1d`, `1w`, or a UTC date/time; supports once/daily/weekly |
+| `/reminder list` | Slash | Member/Public | none | Lists your active reminders |
+| `/reminder cancel` | Slash | Member/Public | `reminder_id` | Cancels one of your active reminders |
 
 | `/diagnose_log_target` | Slash | Tier 1+ | none | Show the effective guild log channel target for this server |
 | `/set_hello_channel` | Slash | Admin | `channel` | Set or disable the hello-only channel |

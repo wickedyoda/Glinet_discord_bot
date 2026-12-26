@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented in this file.
 
+## [2026-12-26] - Personal Reminder Command
+
+### Added
+- `/reminder` slash command group with `create`, `list`, and `cancel` subcommands.
+- `create` options: `message`, `when` (relative like `10m`/`2h`/`1d`/`1w` or UTC
+  date/time), `repeat` (once/daily/weekly), `channel`, and `dm`.
+- `reminders` table with due/user indexes and a 30-second delivery loop in the bot.
+- Reminder delivery supports channel posts with an allowed user ping, DMs, repeating
+  schedules, and automatic deactivation when a target is unavailable.
+- Default command permission metadata added as a public command in both permission
+  tables; documented in the Command Reference.
+
+### Verified
+- Reminder parser/store/command-permission tests: 11 passed.
+
 ## [2026-12-25] - Bad Word Filter Settings Persist in Web Admin
 
 ### Fixed

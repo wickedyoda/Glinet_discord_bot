@@ -261,6 +261,26 @@ def initialize_database(conn, guild_id: int) -> None:
             PRIMARY KEY (subreddit, author)
         );
 
+        CREATE TABLE IF NOT EXISTS reminders (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            guild_id INTEGER NOT NULL DEFAULT 0,
+            channel_id INTEGER NOT NULL DEFAULT 0,
+            user_id INTEGER NOT NULL,
+            message TEXT NOT NULL,
+            due_at TEXT NOT NULL,
+            repeat_interval TEXT NOT NULL DEFAULT 'once',
+            deliver_dm INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL,
+            sent_at TEXT NOT NULL DEFAULT '',
+            active INTEGER NOT NULL DEFAULT 1
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_reminders_active_due
+            ON reminders(active, due_at);
+
+        CREATE INDEX IF NOT EXISTS idx_reminders_guild_user
+            ON reminders(guild_id, user_id);
+
         CREATE TABLE IF NOT EXISTS reddit_auto_respond_rules (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             guild_id INTEGER NOT NULL DEFAULT 0,
