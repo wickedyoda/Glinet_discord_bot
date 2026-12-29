@@ -1,6 +1,13 @@
 from __future__ import annotations
 
 
+def _migrate_reaction_role_emoji_keys(conn) -> int:
+    """Resolve legacy unresolved-shortcode emoji keys on an existing table."""
+    from app.reaction_roles import migrate_legacy_reaction_role_emoji_keys
+
+    return migrate_legacy_reaction_role_emoji_keys(conn)
+
+
 def ensure_reaction_roles_schema_locked(conn):
     columns = {str(row["name"]) for row in conn.execute("PRAGMA table_info(reaction_roles)").fetchall()}
     if not columns:
@@ -24,6 +31,7 @@ def ensure_reaction_roles_schema_locked(conn):
             CREATE INDEX IF NOT EXISTS idx_reaction_roles_status ON reaction_roles(status);
             """
         )
+        _migrate_reaction_role_emoji_keys(conn)
         return
 
     if "guild_id" not in columns:
@@ -66,3 +74,4 @@ def ensure_reaction_roles_schema_locked(conn):
     conn.execute("CREATE INDEX IF NOT EXISTS idx_reaction_roles_message_id ON reaction_roles(message_id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_reaction_roles_role_id ON reaction_roles(role_id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_reaction_roles_status ON reaction_roles(status)")
+    _migrate_reaction_role_emoji_keys(conn)

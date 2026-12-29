@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented in this file.
 
+## [2026-12-29] - Reaction Role Legacy Emoji Keys and Deleted-Message Cleanup
+
+### Fixed
+- Mappings saved before shortcode resolution stored the typed shortcode as the
+  emoji key (`unicode::thumbsup:`), while a real reaction arrives as `unicode:👍`,
+  so those rows never matched and the role was never granted. Schema init now
+  resolves legacy keys to the real emoji (`migrate_legacy_reaction_role_emoji_keys`)
+  and drops the legacy row when an equivalent resolved row already exists.
+- Reaction-role mappings are now pruned when their Discord message is deleted
+  (`on_raw_message_delete` / `on_raw_bulk_message_delete`), so a deleted menu no
+  longer lingers in the web admin.
+
+### Verified
+- Full suite: 1008 passed (8 new tests); ruff check clean.
+
 ## [2026-12-26] - Personal Reminder Command
 
 ### Added

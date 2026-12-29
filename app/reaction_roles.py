@@ -304,3 +304,71 @@ def find_reaction_role_mapping(get_db_connection, db_lock, guild_id: int, messag
         "created_at": str(row["created_at"] or ""),
         "updated_at": str(row["updated_at"] or row["created_at"] or ""),
     }
+
+
+def migrate_legacy_reaction_role_emoji_keys(conn) -> int:
+    """Rewrite legacy ``unicode::shortcode:`` keys to the emoji a reaction produces.
+
+    Rows saved before shortcode resolution stored the typed shortcode as the key
+    (``unicode::thumbsup:``), while a real reaction arrives as ``unicode:👍`` — those
+    mappings never matched, so the role was never granted. Resolve each legacy key
+    to its emoji, dropping the legacy row when the resolved row already exists.
+    Unresolvable shortcodes are left alone.
+    """
+    rows = conn.execute(
+        "SELECT guild_id, message_id, emoji_key FROM reaction_roles WHERE emoji_key LIKE 'unicode::%'"
+    ).fetchall()
+    migrated = 0
+    for row in rows:
+        legacy_key = str(row["emoji_key"])
+        normalized = normalize_reaction_role_emoji(legacy_key[len("unicode:"):])
+        if not normalized:
+            continue
+        resolved_key = normalized["emoji_key"]
+        if resolved_key == legacy_key or not is_usable_reaction_emoji(normalized["emoji_text"]):
+            continue
+        existing = conn.execute(
+            "SELECT 1 FROM reaction_roles WHERE guild_id = ? AND message_id = ? AND emoji_key = ?",
+            (row["guild_id"], row["message_id"], resolved_key),
+        ).fetchone()
+        if existing is not None:
+            conn.execute(
+                "DELETE FROM reaction_roles WHERE guild_id = ? AND message_id = ? AND emoji_key = ?",
+                (row["guild_id"], row["message_id"], legacy_key),
+            )
+        else:
+            conn.execute(
+                """
+                UPDATE reaction_roles
+                SET emoji_key = ?, emoji_text = ?
+                WHERE guild_id = ? AND message_id = ? AND emoji_key = ?
+                """,
+                (resolved_key, normalized["emoji_text"], row["guild_id"], row["message_id"], legacy_key),
+            )
+        migrated += 1
+    return migrated
+
+
+def delete_reaction_role_mappings_for_messages(get_db_connection, db_lock, guild_id: int, message_ids) -> int:
+    """Drop every mapping attached to the given messages (deleted Discord messages)."""
+    ids = []
+    for raw in message_ids or ():
+        try:
+            value = int(raw)
+        except (TypeError, ValueError):
+            continue
+        if value > 0:
+            ids.append(value)
+    if not ids:
+        return 0
+    conn = get_db_connection()
+    deleted = 0
+    with db_lock:
+        for message_id in ids:
+            result = conn.execute(
+                "DELETE FROM reaction_roles WHERE guild_id = ? AND message_id = ?",
+                (int(guild_id), message_id),
+            )
+            deleted += int(result.rowcount or 0)
+        conn.commit()
+    return deleted

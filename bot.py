@@ -186,6 +186,9 @@ from app.reaction_roles import (
     delete_reaction_role_mapping as delete_reaction_role_mapping_impl,
 )
 from app.reaction_roles import (
+    delete_reaction_role_mappings_for_messages as delete_reaction_role_mappings_for_messages_impl,
+)
+from app.reaction_roles import (
     find_reaction_role_mapping as find_reaction_role_mapping_impl,
 )
 from app.reaction_roles import (
@@ -9606,6 +9609,14 @@ def delete_reaction_role_mapping(guild_id: int | None, *, message_id: int, emoji
     return deleted
 
 
+def delete_reaction_role_mappings_for_messages(guild_id: int | None, message_ids) -> int:
+    safe_guild_id = normalize_target_guild_id(guild_id)
+    deleted = delete_reaction_role_mappings_for_messages_impl(get_db_connection, db_lock, safe_guild_id, message_ids)
+    if deleted:
+        _refresh_reaction_role_cache_for_guild(safe_guild_id)
+    return deleted
+
+
 def run_web_get_reaction_roles(guild_id: int):
     return get_reaction_roles_web_callbacks().run_web_get_reaction_roles(guild_id)
 
@@ -14525,6 +14536,38 @@ async def on_raw_reaction_remove(payload: discord.RawReactionActionEvent):
         await member.remove_roles(role, reason=f"Reaction role removed for message {payload.message_id}")
     except Exception:
         logger.exception("Failed to remove reaction role %s from member %s in guild %s", role_id, payload.user_id, guild_id)
+
+
+@bot.event
+async def on_raw_message_delete(payload: discord.RawMessageDeleteEvent):
+    """Reaction-role menus die with their message, so prune the mappings with it."""
+    if payload.guild_id is None or not is_managed_guild_id(payload.guild_id):
+        return
+    deleted = delete_reaction_role_mappings_for_messages(payload.guild_id, [payload.message_id])
+    if deleted:
+        logger.info(
+            "Pruned %s reaction role mapping(s) for deleted message %s in guild %s",
+            deleted,
+            payload.message_id,
+            payload.guild_id,
+        )
+
+
+@bot.event
+async def on_raw_bulk_message_delete(payload: discord.RawBulkMessageDeleteEvent):
+    if payload.guild_id is None or not is_managed_guild_id(payload.guild_id):
+        return
+    message_ids = list(payload.message_ids or ())
+    if not message_ids:
+        return
+    deleted = delete_reaction_role_mappings_for_messages(payload.guild_id, message_ids)
+    if deleted:
+        logger.info(
+            "Pruned %s reaction role mapping(s) for %s deleted message(s) in guild %s",
+            deleted,
+            len(message_ids),
+            payload.guild_id,
+        )
 
 
 @bot.event
