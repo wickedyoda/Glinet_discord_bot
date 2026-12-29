@@ -361,12 +361,14 @@ def delete_reaction_role_mappings_for_messages(get_db_connection, db_lock, guild
             ids.append(value)
     if not ids:
         return 0
-    placeholders = ",".join("?" for _ in ids)
     conn = get_db_connection()
+    deleted = 0
     with db_lock:
-        result = conn.execute(
-            f"DELETE FROM reaction_roles WHERE guild_id = ? AND message_id IN ({placeholders})",
-            (int(guild_id), *ids),
-        )
+        for message_id in ids:
+            result = conn.execute(
+                "DELETE FROM reaction_roles WHERE guild_id = ? AND message_id = ?",
+                (int(guild_id), message_id),
+            )
+            deleted += int(result.rowcount or 0)
         conn.commit()
-    return int(result.rowcount or 0)
+    return deleted
